@@ -124,7 +124,7 @@ El estado SUSPENDIDO queda incluido (acordado) para las señales `STOP` / `CONT`
 
 ### 5.3 Scheduler y dispatcher (roles separados)
 
-- **Scheduler**: *decide* qué proceso sigue y solo administra la cola de LISTOS. Interfaz común: `agregar(pcb)`, `siguiente()` (saca y devuelve el próximo, o `None`), `quitar(pid)` (lo usan `KILL` y `STOP`) y el atributo `quantum` (`None` = sin quantum; un entero = Round Robin, y el reloj levanta `TIMER` al consumirlo).
+- **Scheduler**: *decide* qué proceso sigue y solo administra la cola de LISTOS. Interfaz común: `agregar(pcb)`, `siguiente()` (saca y devuelve el próximo, o `None`), `quitar(pid)` (lo usan `KILL` y `STOP`), `listos()` (la cola en el orden en que se elegiría, para el log y la interfaz) y el atributo `quantum` (`None` = sin quantum; un entero = Round Robin, y el reloj levanta `TIMER` al consumirlo).
 - **Dispatcher**: *ejecuta* el cambio con `despachar(tick, saliente, entrante)`. Guarda el contexto del proceso saliente, carga el del entrante (LISTO a EJECUCION), **incrementa el contador de cambios de contexto** y registra el evento `CAMBIO_CONTEXTO`.
 
 Las firmas completas y las reglas de cada módulo están en [contratos.md](contratos.md) (y en `src/kernel/contratos.py`).
@@ -164,7 +164,7 @@ Cada paso es un `Evento` con: `n`, `tick`, `componente`, `mensaje`, `evento` (ti
 
 Tipos de evento (lista inicial; se puede ampliar por Pull Request si hace falta): `INT_ENCOLADA`, `INT_ATENDIDA`, `INT_SIN_MANEJADOR`, `INT_IGNORADA`, `INT_DESCARTADA`, `CAMBIO_ESTADO`, `ES_COMPLETADA_SUSPENDIDO`, `CAMBIO_CONTEXTO`, `TICK`, `FRAME_ASIGNADO`, `FRAME_LIBERADO`, `REEMPLAZO_PAGINA`.
 
-`TICK` es una foto que deja el reloj en cada tick (`pid` = proceso en CPU, o `None`; `datos`: `listos`, `bloqueados`, `suspendidos`) y es la base de la línea de tiempo. `INT_IGNORADA` se registra cuando llega una interrupción que ya no aplica (por ejemplo un `TIMER` de un proceso que ya no está en la CPU); `INT_DESCARTADA`, cuando `KILL` retira interrupciones pendientes de un proceso.
+`TICK` es una foto que deja el reloj en cada tick (`pid` = proceso en CPU, o `None`; `datos`: `listos`, en el orden de la cola del scheduler, y `bloqueados` y `suspendidos`, por pid) y es la base de la línea de tiempo. `INT_IGNORADA` se registra cuando llega una interrupción que ya no aplica (por ejemplo un `TIMER` de un proceso que ya no está en la CPU); `INT_DESCARTADA`, cuando `KILL` retira interrupciones pendientes de un proceso.
 
 Nadie usa `print` directamente: todo pasa por `TransactionLog.log`. La UI y las métricas usan `log.subscribe(callback)` para recibir los eventos en vivo.
 

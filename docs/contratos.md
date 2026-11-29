@@ -20,6 +20,7 @@ Decide qué proceso sigue. Solo administra la cola de LISTOS.
 | `agregar(pcb)` | Mete un proceso que **ya está en LISTO** en la cola |
 | `siguiente()` | **Saca** y devuelve el próximo proceso a ejecutar, o `None` si no hay |
 | `quitar(pid)` | Retira un proceso de la cola. Si no está, no hace nada |
+| `listos()` | Lista de los procesos en la cola, **en el orden en que `siguiente()` los elegiría** (el primero es el próximo). No modifica la cola |
 
 Cuándo llama el núcleo a `agregar`: al llegar un proceso (NUEVO a LISTO), al terminar una E/S o una carga de página (BLOQUEADO a LISTO), al expirar el quantum (EJECUCION a LISTO) y con `CONT` cuando el proceso vuelve a LISTO. Llama a `quitar` con `KILL` y `STOP` sobre un proceso LISTO.
 
@@ -28,6 +29,8 @@ Criterios por algoritmo:
 - **FCFS**: orden de llegada a la cola.
 - **SJF** (no expropiativo): el de menor `rafaga_restante`; ante empate, el que entró antes a la cola.
 - **Round Robin**: cola FIFO con `quantum` entero. El reloj reinicia el quantum cada vez que un proceso toma la CPU.
+
+`listos()` la usan el log (evento `TICK`) y la interfaz para mostrar la cola de listos tal como está. En FCFS y Round Robin es el orden de la cola; en SJF, el orden de menor a mayor ráfaga (con el desempate que uses en `siguiente()`).
 
 El scheduler **no cambia estados** ni toca la CPU.
 

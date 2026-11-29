@@ -145,6 +145,23 @@ class TestRegistro(unittest.TestCase):
         self.assertEqual(len(fotos), reloj.tick)
         self.assertEqual([f.pid for f in fotos][:5], [1, 1, 1, 2, 2])
 
+    def test_el_tick_muestra_los_listos_en_el_orden_de_la_cola(self):
+        # Round Robin q=2: en t=2 P1 expira y va al final de la cola, que queda [3, 1];
+        # ordenados por pid saldría [1, 3].
+        procesos = [PCB(1, 0, 4), PCB(2, 0, 3), PCB(3, 0, 2)]
+        reloj, _ = corre(procesos, scheduler=SchedulerBasico(quantum=2))
+        fotos = {f.tick: f for f in eventos(reloj, "TICK")}
+        self.assertEqual(fotos[0].datos["listos"], [2, 3])
+        self.assertEqual(fotos[2].datos["listos"], [3, 1])
+
+    def test_listos_del_scheduler_no_modifica_la_cola(self):
+        sched = SchedulerBasico()
+        sched.agregar(PCB(1, 0, 3))
+        sched.agregar(PCB(2, 0, 3))
+        self.assertEqual([p.pid for p in sched.listos()], [1, 2])
+        self.assertEqual([p.pid for p in sched.listos()], [1, 2])
+        self.assertEqual(sched.siguiente().pid, 1)
+
     def test_el_limite_de_ticks_corta_la_simulacion(self):
         reloj = construir([PCB(1, 0, 100)], echo=False)
         self.assertEqual(reloj.ejecutar(max_ticks=10), "LIMITE")
