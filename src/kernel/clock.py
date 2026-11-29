@@ -100,7 +100,7 @@ class Reloj:
 
     def _foto_del_tick(self, t):
         s = self.s
-        listos = [p.pid for p in s.procesos_en(Estado.LISTO)]
+        listos = [p.pid for p in s.scheduler.listos()]      # en el orden de la cola
         bloqueados = [p.pid for p in s.procesos_en(Estado.BLOQUEADO)]
         suspendidos = [p.pid for p in s.procesos_en(Estado.SUSPENDIDO)]
         cpu = s.cpu.pid if s.cpu else None

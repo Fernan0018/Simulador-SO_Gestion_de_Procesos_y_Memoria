@@ -26,6 +26,9 @@ class SchedulerBasico:
     def quitar(self, pid: int) -> None:
         self.cola = deque(p for p in self.cola if p.pid != pid)
 
+    def listos(self) -> list:
+        return list(self.cola)
+
 
 class DispatcherBasico:
     def __init__(self, log):

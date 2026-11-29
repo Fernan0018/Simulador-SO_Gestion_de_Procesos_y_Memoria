@@ -28,6 +28,11 @@ class Scheduler(Protocol):
     def quitar(self, pid: int) -> None:
         """Retira un proceso de la cola (lo usan KILL y STOP). Si no está, no hace nada."""
 
+    def listos(self) -> List[PCB]:
+        """Procesos en la cola, en el orden en que `siguiente()` los elegiría
+        (el primero es el próximo). No modifica la cola. La usan el log (evento
+        TICK) y la interfaz para mostrar la cola de listos tal como está."""
+
 
 class Dispatcher(Protocol):
     """Ejecuta el cambio de contexto que decidió el scheduler."""
