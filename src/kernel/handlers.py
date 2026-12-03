@@ -66,6 +66,8 @@ class Manejadores:
         if pcb.estado is not Estado.NUEVO:
             return self._ignorar(tick, pid, "PROCESS_ARRIVAL", f"ya está {pcb.estado.value}")
         pcb.cambiar_estado(tick, Estado.LISTO, self.s.log, causa="PROCESS_ARRIVAL")
+        if hasattr(self.s.scheduler, "fijar_tick"):
+            self.s.scheduler.fijar_tick(tick)
         self.s.scheduler.agregar(pcb)
 
     def solicitud_es(self, tick, pid, duracion):
@@ -95,6 +97,8 @@ class Manejadores:
             return self._ignorar(tick, pid, "IO_COMPLETE", f"está {antes.value}")
         pcb.es_completada(tick, self.s.log)
         if antes is Estado.BLOQUEADO and pcb.estado is Estado.LISTO:
+            if hasattr(self.s.scheduler, "fijar_tick"):
+                self.s.scheduler.fijar_tick(tick)
             self.s.scheduler.agregar(pcb)
 
     def fin_proceso(self, tick, pid):
@@ -114,7 +118,10 @@ class Manejadores:
             return
         self.s.liberar_cpu(pcb)
         pcb.cambiar_estado(tick, Estado.LISTO, self.s.log, causa="TIMER")
-        self.s.scheduler.agregar(pcb)
+        if hasattr(self.s.scheduler, "al_expirar_quantum"):
+            self.s.scheduler.al_expirar_quantum(pcb, tick=tick)
+        else:
+            self.s.scheduler.agregar(pcb)
 
     # --- señales -----------------------------------------------------------
 
@@ -149,4 +156,6 @@ class Manejadores:
             return self._ignorar(tick, pcb.pid, "SIGNAL CONT", f"está {pcb.estado.value}")
         pcb.reanudar(tick, self.s.log)
         if pcb.estado is Estado.LISTO:
+            if hasattr(self.s.scheduler, "fijar_tick"):
+                self.s.scheduler.fijar_tick(tick)
             self.s.scheduler.agregar(pcb)
