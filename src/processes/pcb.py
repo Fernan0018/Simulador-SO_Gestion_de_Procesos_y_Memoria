@@ -60,6 +60,9 @@ class PCB:
     espera_es: bool = False
     # True mientras el proceso aguarda una E/S o la carga de una página.
     # Permite saber, al recibir CONT, si debe volver a BLOQUEADO o a LISTO.
+    pc: int = 0                             # program counter (ticks/instrucciones ejecutadas)
+    registros: Dict[str, int] = field(default_factory=dict)
+    # registros de CPU guardados en el último cambio de contexto
 
     def __post_init__(self):
         if self.rafaga_restante is None:

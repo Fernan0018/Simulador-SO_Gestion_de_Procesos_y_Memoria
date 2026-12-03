@@ -43,6 +43,8 @@ class Sistema:
 
     def liberar_cpu(self, pcb: PCB) -> None:
         if self.cpu is pcb:
+            if hasattr(self.dispatcher, "guardar_contexto"):
+                self.dispatcher.guardar_contexto(pcb)
             self.cpu = None
             self.quantum_restante = None
 

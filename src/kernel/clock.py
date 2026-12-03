@@ -124,6 +124,11 @@ class Reloj:
         if not s.memoria.acceder(ahora, pcb.pid, s.pagina_de(pcb)):
             return                      # fallo de página: la memoria levantó PAGE_FAULT
         pcb.rafaga_restante -= 1
+        ctx = getattr(s.dispatcher, "contexto_activo", None)
+        if ctx is not None and ctx.pid == pcb.pid:
+            ctx.pc += 1
+        else:
+            pcb.pc += 1
         if s.quantum_restante is not None:
             s.quantum_restante -= 1
         if pcb.rafaga_restante == 0:
