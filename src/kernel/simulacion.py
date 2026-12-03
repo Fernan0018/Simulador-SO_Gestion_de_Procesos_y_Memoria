@@ -5,10 +5,11 @@ from kernel.clock import Reloj
 from kernel.handlers import Manejadores
 from kernel.interrupts import InterruptController
 from kernel.sistema import Sistema
-from kernel.stubs import MemoriaSinFallos, SchedulerBasico
+from kernel.stubs import MemoriaSinFallos
 from kernel.transaction_log import TransactionLog
 from processes.dispatcher import Dispatcher
 from processes.pcb import PCB
+from processes.schedulers import SchedulerFCFS
 
 
 def construir(procesos: List[PCB], scheduler=None, dispatcher=None,
@@ -24,7 +25,7 @@ def construir(procesos: List[PCB], scheduler=None, dispatcher=None,
     """
     log = log or TransactionLog(echo=echo)
     ic = InterruptController(log)
-    scheduler = scheduler or SchedulerBasico()
+    scheduler = scheduler or SchedulerFCFS(log=log)
     dispatcher = dispatcher or Dispatcher(log)
     sistema = Sistema(log, ic, scheduler, dispatcher, None, procesos, costo_carga)
     # La memoria recibe los mismos PCB que usa el núcleo (para leer estado y páginas).

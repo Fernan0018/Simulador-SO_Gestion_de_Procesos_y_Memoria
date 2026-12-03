@@ -69,6 +69,8 @@ class Reloj:
     def avanzar(self) -> None:
         t = self.tick
         s = self.s
+        if hasattr(s.scheduler, "fijar_tick"):
+            s.scheduler.fijar_tick(t)
         self._levantar_llegadas(t)
         self._levantar_externos(t)
         self._avanzar_esperas(t)

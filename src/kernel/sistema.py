@@ -10,6 +10,8 @@ class Sistema:
         self.log = log
         self.ic = ic
         self.scheduler = scheduler
+        if getattr(self.scheduler, "log", None) is None and hasattr(self.scheduler, "vincular_log"):
+            self.scheduler.vincular_log(log)
         self.dispatcher = dispatcher
         self.memoria = memoria
         self.costo_carga = costo_carga          # ticks que tarda cargar una página
@@ -52,6 +54,8 @@ class Sistema:
         """Si la CPU está libre, el scheduler elige y el dispatcher cambia el contexto."""
         if self.cpu is not None:
             return
+        if hasattr(self.scheduler, "fijar_tick"):
+            self.scheduler.fijar_tick(tick)
         pcb = self.scheduler.siguiente()
         if pcb is None:
             return
