@@ -2,7 +2,7 @@
 
 Simulador de un sistema operativo que emula la **gestión de procesos** y la **gestión de memoria** de forma **transaccional**: cada paso y cada cambio de estado del sistema queda registrado y se muestra en tiempo real. Los algoritmos de gestión se ejecutan como respuesta a **interrupciones**, igual que en un sistema operativo real.
 
-> **Estado del proyecto:** en desarrollo. El núcleo (reloj, interrupciones, PCB y manejadores) ya corre de punta a punta por consola. Faltan los módulos de planificación, memoria, escenarios, métricas e interfaz. Última actualización: 28 de noviembre de 2026.
+> **Estado del proyecto:** en desarrollo. El núcleo (reloj, interrupciones, PCB y manejadores), el dispatcher con cambios de contexto y los planificadores (FCFS, SJF y Round Robin) ya están implementados e integrados. Faltan los módulos de memoria, escenarios, métricas e interfaz. Última actualización: 3 de diciembre de 2026.
 
 ## Qué incluye (objetivo del proyecto)
 
@@ -34,7 +34,7 @@ Simulador de un sistema operativo que emula la **gestión de procesos** y la **g
 | PCB y estados | Fernando | Hecho |
 | Reloj y manejadores de interrupciones | Fernando | Hecho |
 | Contratos entre módulos | Fernando | Hecho (`docs/contratos.md`) |
-| Planificación (FCFS, SJF, RR), dispatcher y cambios de contexto | Percy | Pendiente (hay una versión básica provisional) |
+| Planificación (FCFS, SJF, RR), dispatcher y cambios de contexto | Percy | Hecho (`src/processes/dispatcher.py`, `src/processes/schedulers/`) |
 | Memoria: paginación, mapa de frames, FIFO y LRU | Angel | Pendiente (hay una versión básica provisional) |
 | Escenarios en JSON, métricas y matriz de combinaciones | Paolo | Pendiente |
 | Interfaz en vivo y manual de uso | Sotelo | Pendiente |
@@ -107,7 +107,7 @@ python -m unittest discover tests
 ```
 src/
   kernel/       interrupciones, log transaccional, reloj, manejadores y contratos entre módulos
-  processes/    PCB, dispatcher y planificadores
+  processes/    PCB, dispatcher (`dispatcher.py`) y planificadores (`schedulers/`: base, fcfs, sjf, rr)
   memory/       paginación, mapa de frames y reemplazo de páginas
   metrics/      métricas y línea de tiempo
   ui/           interfaz en vivo

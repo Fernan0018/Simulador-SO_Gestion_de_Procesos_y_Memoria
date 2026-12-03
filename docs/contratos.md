@@ -7,48 +7,56 @@ Este documento define cómo se conectan el **núcleo** (reloj y manejadores, de 
 - Todo se registra con `TransactionLog.log(...)`. Nadie usa `print`.
 - El estado de un proceso cambia **solo** con `pcb.cambiar_estado(tick, nuevo, log, causa)`, que valida la transición (ver 5.2 de `arquitectura.md`).
 - Cada módulo toca solo lo suyo: el scheduler, la cola de listos; el dispatcher, el paso de LISTO a EJECUCION y el contador de cambios de contexto; la memoria, los frames. Los demás cambios de estado los hace el núcleo.
-- Los módulos pueden **leer** estos campos del PCB: `pid`, `estado`, `prioridad`, `llegada`, `rafaga_cpu`, `rafaga_restante`, `paginas` y `tabla_paginas`.
+- Los módulos pueden **leer** estos campos del PCB: `pid`, `estado`, `prioridad`, `llegada`, `rafaga_cpu`, `rafaga_restante`, `paginas`, `tabla_paginas`, `pc` y `registros` (el dispatcher además actualiza `pc` y `registros` al guardar el contexto del proceso saliente).
 - Cada módulo se prueba en solitario con sus propios tests, y de punta a punta con `construir(...)` (ver sección 5).
 
 ## 2. Scheduler (Percy)
 
-Decide qué proceso sigue. Solo administra la cola de LISTOS.
+Decide qué proceso sigue. Solo administra la cola de LISTOS. Implementado en `src/processes/schedulers/` mediante la clase base abstracta `Scheduler` (`base.py`) y los planificadores `SchedulerFCFS` (`fcfs.py`), `SchedulerSJF` (`sjf.py`) y `SchedulerRR` (`rr.py`).
 
 | Miembro | Descripción |
 |---------|-------------|
-| `quantum` | `None` si el algoritmo no usa quantum (FCFS, SJF). Un entero si es Round Robin: el reloj levanta `TIMER` cuando el proceso consume ese número de ticks seguidos |
-| `agregar(pcb)` | Mete un proceso que **ya está en LISTO** en la cola |
+| `quantum` | `None` si el algoritmo no usa quantum (`SchedulerFCFS`, `SchedulerSJF`). Un entero positivo en `SchedulerRR`: el reloj levanta `TIMER` cuando el proceso consume ese número de ticks seguidos |
+| `agregar(pcb)` | Mete un proceso que **ya está en LISTO** en la cola (admite opcionalmente `tick` y `motivo` para el log) |
 | `siguiente()` | **Saca** y devuelve el próximo proceso a ejecutar, o `None` si no hay |
 | `quitar(pid)` | Retira un proceso de la cola. Si no está, no hace nada |
 | `listos()` | Lista de los procesos en la cola, **en el orden en que `siguiente()` los elegiría** (el primero es el próximo). No modifica la cola |
 
-Cuándo llama el núcleo a `agregar`: al llegar un proceso (NUEVO a LISTO), al terminar una E/S o una carga de página (BLOQUEADO a LISTO), al expirar el quantum (EJECUCION a LISTO) y con `CONT` cuando el proceso vuelve a LISTO. Llama a `quitar` con `KILL` y `STOP` sobre un proceso LISTO.
+Para trazabilidad en el log, la clase base `Scheduler` ofrece también `vincular_log(log)` (llamado por `Sistema` si el scheduler no recibió `log`) y `fijar_tick(tick)` (actualizado por el reloj y los manejadores), registrando `SCHED_ENCOLAR` y `SCHED_SELECCION`. En Round Robin, el manejador de `TIMER` invoca `al_expirar_quantum(pcb, tick=tick)` (si existe), que registra `SCHED_EXPROPIACION` y reencola el proceso al final.
 
-Criterios por algoritmo:
+Cuándo llama el núcleo a `agregar`: al llegar un proceso (NUEVO a LISTO), al terminar una E/S o una carga de página (BLOQUEADO a LISTO), al expirar el quantum (EJECUCION a LISTO, vía `al_expirar_quantum` en RR) y con `CONT` cuando el proceso vuelve a LISTO. Llama a `quitar` con `KILL` y `STOP` sobre un proceso LISTO.
 
-- **FCFS**: orden de llegada a la cola.
-- **SJF** (no expropiativo): el de menor `rafaga_restante`; ante empate, el que entró antes a la cola.
-- **Round Robin**: cola FIFO con `quantum` entero. El reloj reinicia el quantum cada vez que un proceso toma la CPU.
+Criterios por algoritmo implementado:
 
-`listos()` la usan el log (evento `TICK`) y la interfaz para mostrar la cola de listos tal como está. En FCFS y Round Robin es el orden de la cola; en SJF, el orden de menor a mayor ráfaga (con el desempate que uses en `siguiente()`).
+- **FCFS** (`SchedulerFCFS`): orden FIFO estricto de llegada a la cola (`quantum=None`).
+- **SJF** (`SchedulerSJF`, no expropiativo): el de menor `rafaga_restante`; ante empate, el que entró antes a la cola (desempate FIFO, `quantum=None`).
+- **Round Robin** (`SchedulerRR(quantum=...)`): cola FIFO con `quantum` entero positivo configurable (por defecto `2`). El reloj reinicia el quantum cada vez que un proceso toma la CPU y levanta `TIMER` al agotarse.
+
+`listos()` la usan el log (evento `TICK`) y la interfaz para mostrar la cola de listos tal como está. En FCFS y Round Robin es el orden de la cola; en SJF, el orden de menor a mayor `rafaga_restante` (con el mismo desempate FIFO de `siguiente()`).
 
 El scheduler **no cambia estados** ni toca la CPU.
 
 ## 3. Dispatcher (Percy)
 
-Ejecuta el cambio de contexto que decidió el scheduler.
+Ejecuta el cambio de contexto que decidió el scheduler. Implementado en `src/processes/dispatcher.py` (`Dispatcher` y `ContextoCPU`).
 
 | Miembro | Descripción |
 |---------|-------------|
-| `cambios_contexto` | Contador total |
-| `despachar(tick, saliente, entrante)` | Pone a `entrante` en la CPU |
+| `cambios_contexto` | Contador acumulativo total de cambios de contexto |
+| `contexto_activo` | `ContextoCPU` (`pid`, `pc`, `registros`, `tabla_paginas`) cargado actualmente en la CPU, o `None` |
+| `despachar(tick, saliente, entrante)` | Guarda el contexto del saliente, registra el cambio si corresponde y carga a `entrante` en la CPU |
+| `guardar_contexto(pcb)` | Guarda `pc` y `registros` desde `contexto_activo` en el PCB del proceso saliente (también lo invoca `Sistema.liberar_cpu()`) |
+| `cargar_contexto(pcb)` | Crea `ContextoCPU` a partir del PCB del proceso entrante y lo deja activo en la CPU |
+| `metricas()` / `reiniciar_contador()` | Consultan el resumen de métricas del dispatcher o reinician `cambios_contexto` |
 
-`despachar` debe:
+`despachar` realiza los siguientes pasos:
 
-1. Contar el cambio de contexto y registrar `CAMBIO_CONTEXTO` (con `pid=entrante.pid` y, en `datos`, `saliente` y `total`).
-2. Pasar a `entrante` de LISTO a EJECUCION: `entrante.cambiar_estado(tick, Estado.EJECUCION, log, causa="dispatcher")`.
+1. Valida que `entrante` no sea `None` y que pueda pasar a `EJECUCION` (sin alterar el contador ni loguear si la transición es inválida).
+2. Si existe `saliente`, guarda su contexto en su PCB con `guardar_contexto(saliente)` y, si aún estaba en `EJECUCION` (expropiación directa), lo pasa a `LISTO` (`causa="dispatcher"`).
+3. Si `saliente` existe y es distinto de `entrante`, incrementa el contador acumulativo `cambios_contexto` y registra `evento="CAMBIO_CONTEXTO"` (componente `"DISPATCH"`, `pid=entrante.pid` y en `datos`: `saliente`, `entrante`, `pc_saliente`, `pc_entrante` y `total`).
+4. Pasa a `entrante` de `LISTO` a `EJECUCION` (`entrante.cambiar_estado(tick, Estado.EJECUCION, log, causa="dispatcher")`) y carga su contexto en la CPU con `cargar_contexto(entrante)`.
 
-`saliente` es el último proceso que tuvo la CPU. Puede ser `None` (primer despacho), estar ya TERMINADO, o ser el mismo `entrante` (Round Robin con un solo proceso listo). El stub cuenta el cambio solo si `saliente` existe y es distinto de `entrante`; si el grupo decide otro criterio, se cambia aquí.
+`saliente` es el último proceso que tuvo la CPU. Puede ser `None` (primer despacho), estar ya TERMINADO, o ser el mismo `entrante` (Round Robin con un solo proceso listo). El cambio de contexto se cuenta únicamente cuando `saliente` existe y es distinto de `entrante` (el primer despacho o el re-despacho del mismo proceso no incrementan el contador).
 
 El núcleo lo llama cuando la CPU queda libre, después de atender las interrupciones del tick.
 
@@ -94,30 +102,33 @@ Paginación con mapa de frames y reemplazo FIFO / LRU. Se crea con `Memoria(log,
 ```python
 from kernel.simulacion import construir
 from kernel.transaction_log import TransactionLog
+from processes.dispatcher import Dispatcher
 from processes.pcb import PCB
+from processes.schedulers import SchedulerRR  # o SchedulerFCFS, SchedulerSJF
 
 procesos = [PCB(pid=1, llegada=0, rafaga_cpu=5, paginas=2),
             PCB(pid=2, llegada=1, rafaga_cpu=3, paginas=2)]
 
 log = TransactionLog()
 reloj = construir(procesos,
-                  scheduler=MiScheduler(quantum=3),     # Percy
-                  dispatcher=MiDispatcher(log),         # Percy
+                  scheduler=SchedulerRR(quantum=3, log=log),
+                  dispatcher=Dispatcher(log),
                   crear_memoria=MiMemoria,              # Angel: MiMemoria(log, ic, procesos)
                   costo_carga=2,
                   log=log)
 print(reloj.ejecutar())   # TERMINADO, ESTANCADO o LIMITE
 ```
 
-- Lo que no pases usa las versiones básicas de `kernel/stubs.py`: puedes probar solo tu parte.
+- Por defecto, `construir(...)` usa `SchedulerFCFS(log=log)`, `Dispatcher(log)` y `MemoriaSinFallos` (stub en `kernel/stubs.py`): puedes probar solo tu parte.
 - `python src/demo_reloj.py` corre un escenario completo por consola.
-- Para tests de punta a punta, mira `tests/test_clock.py` (usa `construir(..., echo=False)`).
+- Para tests de punta a punta y unitarios, mira `tests/test_clock.py`, `tests/test_dispatcher.py` y `tests/test_schedulers.py` (usan `construir(..., echo=False)`).
 
 ## 6. Eventos de log por módulo
 
 | Módulo | Eventos |
 |--------|---------|
 | Núcleo | `INT_ENCOLADA`, `INT_ATENDIDA`, `INT_SIN_MANEJADOR`, `INT_IGNORADA`, `INT_DESCARTADA`, `CAMBIO_ESTADO`, `ES_COMPLETADA_SUSPENDIDO`, `TICK` |
+| Scheduler | `SCHED_ENCOLAR`, `SCHED_SELECCION`, `SCHED_EXPROPIACION` |
 | Dispatcher | `CAMBIO_CONTEXTO` |
 | Memoria | `FRAME_ASIGNADO`, `FRAME_LIBERADO`, `REEMPLAZO_PAGINA` |
 

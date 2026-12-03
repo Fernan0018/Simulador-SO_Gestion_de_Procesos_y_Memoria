@@ -24,7 +24,7 @@ src/
   kernel/       interrupts.py, transaction_log.py, clock.py (reloj), handlers.py (manejadores),
                 sistema.py (estado compartido), simulacion.py (construir), contratos.py (firmas),
                 stubs.py (módulos provisionales hasta que existan los reales)
-  processes/    pcb.py, dispatcher.py, schedulers/ (fcfs, sjf, rr)
+  processes/    pcb.py, dispatcher.py, schedulers/ (base.py, fcfs.py, sjf.py, rr.py)
   memory/       paginación, mapa de frames, reemplazo (fifo, lru)
   metrics/      cálculo de métricas y línea de tiempo desde los eventos
   ui/           interfaz en vivo
@@ -99,6 +99,8 @@ Número menor = mayor prioridad (prioridades acordadas por el grupo). Si llega u
 | `fin` | Tick en que terminó |
 | `espera` | Tiempo acumulado en LISTO |
 | `espera_es` | `True` mientras el proceso aguarda una E/S o la carga de una página; permite decidir, al recibir `CONT`, si vuelve a BLOQUEADO o a LISTO |
+| `pc` | Contador de programa (ticks/instrucciones ejecutadas), guardado y restaurado por el dispatcher |
+| `registros` | Registros de CPU guardados en el último cambio de contexto |
 
 ### 5.2 Estados y transiciones
 
@@ -124,12 +126,22 @@ El estado SUSPENDIDO queda incluido (acordado) para las señales `STOP` / `CONT`
 
 ### 5.3 Scheduler y dispatcher (roles separados)
 
-- **Scheduler**: *decide* qué proceso sigue y solo administra la cola de LISTOS. Interfaz común: `agregar(pcb)`, `siguiente()` (saca y devuelve el próximo, o `None`), `quitar(pid)` (lo usan `KILL` y `STOP`), `listos()` (la cola en el orden en que se elegiría, para el log y la interfaz) y el atributo `quantum` (`None` = sin quantum; un entero = Round Robin, y el reloj levanta `TIMER` al consumirlo).
-- **Dispatcher**: *ejecuta* el cambio con `despachar(tick, saliente, entrante)`. Guarda el contexto del proceso saliente, carga el del entrante (LISTO a EJECUCION), **incrementa el contador de cambios de contexto** y registra el evento `CAMBIO_CONTEXTO`.
+- **Scheduler** (`src/processes/schedulers/`): *decide* qué proceso sigue y solo administra la cola de LISTOS (no cambia estados ni toca la CPU). Todos los algoritmos heredan de la clase abstracta `Scheduler` (`base.py`), con interfaz común:
+  - `agregar(pcb, tick=None, motivo=None)`: encola un proceso en estado LISTO.
+  - `siguiente(tick=None)`: selecciona, saca y devuelve el próximo proceso a ejecutar, o `None` si la cola está vacía.
+  - `quitar(pid)`: retira un proceso de la cola por PID (lo usan `KILL` y `STOP`).
+  - `listos()`: devuelve la cola en el orden en que `siguiente()` los elegiría, sin modificarla (usado por el evento `TICK` y la interfaz).
+  - `quantum`: `None` si el algoritmo no usa quantum; entero positivo en Round Robin (el reloj levanta `TIMER` al agotarse).
+  - Integración con el log del núcleo: `vincular_log(log)` y `fijar_tick(tick)` permiten registrar `SCHED_ENCOLAR`, `SCHED_SELECCION` y `SCHED_EXPROPIACION`.
+- **Dispatcher** (`src/processes/dispatcher.py`): *ejecuta* el cambio de contexto decidido por el scheduler mediante `despachar(tick, saliente, entrante)`. Mantiene el contexto activo de la CPU (`ContextoCPU`: `pid`, `pc`, `registros` y `tabla_paginas`), guarda el contexto del saliente en su PCB (`guardar_contexto`, también llamado por `Sistema.liberar_cpu()`), carga el del entrante (`cargar_contexto`) pasándolo de LISTO a EJECUCION (`causa="dispatcher"`), **mantiene el contador acumulativo `cambios_contexto`** (expuesto también vía `metricas()`) y registra el evento `CAMBIO_CONTEXTO` (componente `DISPATCH`) en el log transaccional cuando `saliente` existe y es distinto de `entrante`.
 
 Las firmas completas y las reglas de cada módulo están en [contratos.md](contratos.md) (y en `src/kernel/contratos.py`).
 
-Algoritmos: **FCFS**, **SJF** (no expropiativo; SRTF opcional si sobra tiempo) y **Round Robin** (quantum configurable).
+Algoritmos implementados (`src/processes/schedulers/`):
+
+- **FCFS** (`SchedulerFCFS`, `fcfs.py`): no expropiativo, cola FIFO estricta por orden de llegada a la cola de listos (`quantum=None`). Es el planificador por defecto en `kernel/simulacion.py`.
+- **SJF** (`SchedulerSJF`, `sjf.py`): no expropiativo (`quantum=None`), elige el proceso con menor `rafaga_restante` y desempata por orden de entrada a la cola de listos (FIFO). *(SRTF queda opcional si sobra tiempo.)*
+- **Round Robin** (`SchedulerRR`, `rr.py`): cola FIFO con `quantum` entero positivo configurable (por defecto `2`). Al consumirse el quantum, el reloj levanta `TIMER` y el manejador reencola el proceso al final mediante `al_expirar_quantum(...)`.
 
 ## 6. Memoria (paginación)
 
@@ -162,7 +174,7 @@ La memoria se crea con `Memoria(log, ic, procesos)` (`procesos` es el diccionari
 
 Cada paso es un `Evento` con: `n`, `tick`, `componente`, `mensaje`, `evento` (tipo), `pid`, `antes`, `despues` y `datos`. La línea de texto se genera a partir del evento: `[#007 t=012] SCHED  P3 pasa de EJECUCION a LISTO`.
 
-Tipos de evento (lista inicial; se puede ampliar por Pull Request si hace falta): `INT_ENCOLADA`, `INT_ATENDIDA`, `INT_SIN_MANEJADOR`, `INT_IGNORADA`, `INT_DESCARTADA`, `CAMBIO_ESTADO`, `ES_COMPLETADA_SUSPENDIDO`, `CAMBIO_CONTEXTO`, `TICK`, `FRAME_ASIGNADO`, `FRAME_LIBERADO`, `REEMPLAZO_PAGINA`.
+Tipos de evento (lista inicial; se puede ampliar por Pull Request si hace falta): `INT_ENCOLADA`, `INT_ATENDIDA`, `INT_SIN_MANEJADOR`, `INT_IGNORADA`, `INT_DESCARTADA`, `CAMBIO_ESTADO`, `ES_COMPLETADA_SUSPENDIDO`, `SCHED_ENCOLAR`, `SCHED_SELECCION`, `SCHED_EXPROPIACION`, `CAMBIO_CONTEXTO`, `TICK`, `FRAME_ASIGNADO`, `FRAME_LIBERADO`, `REEMPLAZO_PAGINA`.
 
 `TICK` es una foto que deja el reloj en cada tick (`pid` = proceso en CPU, o `None`; `datos`: `listos`, en el orden de la cola del scheduler, y `bloqueados` y `suspendidos`, por pid) y es la base de la línea de tiempo. `INT_IGNORADA` se registra cuando llega una interrupción que ya no aplica (por ejemplo un `TIMER` de un proceso que ya no está en la CPU); `INT_DESCARTADA`, cuando `KILL` retira interrupciones pendientes de un proceso.
 
