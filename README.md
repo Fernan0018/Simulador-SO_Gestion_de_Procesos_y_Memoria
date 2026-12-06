@@ -2,7 +2,7 @@
 
 Simulador de un sistema operativo que emula la **gestión de procesos** y la **gestión de memoria** de forma **transaccional**: cada paso y cada cambio de estado del sistema queda registrado y se muestra en tiempo real. Los algoritmos de gestión se ejecutan como respuesta a **interrupciones**, igual que en un sistema operativo real.
 
-> **Estado del proyecto:** en desarrollo. El núcleo (reloj, interrupciones, PCB y manejadores), el dispatcher con cambios de contexto y los planificadores (FCFS, SJF y Round Robin) ya están implementados e integrados. Faltan los módulos de memoria, escenarios, métricas e interfaz. Última actualización: 3 de diciembre de 2026.
+> **Estado del proyecto:** en desarrollo. El núcleo (reloj, interrupciones, PCB y manejadores), el dispatcher con cambios de contexto y los planificadores (FCFS, SJF y Round Robin) ya están implementados e integrados. Ya están también los escenarios en JSON, las métricas, la línea de tiempo y la matriz de combinaciones. Falta la interfaz en vivo. Última actualización: 6 de diciembre de 2026.
 
 ## Qué incluye (objetivo del proyecto)
 
@@ -35,14 +35,14 @@ Simulador de un sistema operativo que emula la **gestión de procesos** y la **g
 | Reloj y manejadores de interrupciones | Fernando | Hecho |
 | Contratos entre módulos | Fernando | Hecho (`docs/contratos.md`) |
 | Planificación (FCFS, SJF, RR), dispatcher y cambios de contexto | Percy | Hecho (`src/processes/dispatcher.py`, `src/processes/schedulers/`) |
-| Memoria: paginación, mapa de frames, FIFO y LRU | Angel | Pendiente (hay una versión básica provisional) |
-| Escenarios en JSON, métricas y matriz de combinaciones | Paolo | Pendiente |
+| Memoria: paginación, mapa de frames, FIFO y LRU | Angel | Hecho (`src/memory/`) |
+| Escenarios en JSON, métricas y matriz de combinaciones | Paolo | Hecho (`src/scenarios/`, `src/metrics/`, `escenarios/`, `docs/combinaciones.md`) |
 | Interfaz en vivo y manual de uso | Sotelo | Pendiente |
 
 **Hitos**
 
-- **28 nov:** núcleo funcionando por consola.
-- **4 dic:** integración completa (interfaz en vivo, métricas, LRU y señales) y congelar funcionalidades.
+- **6 dic:** núcleo funcionando por consola.
+- **7 dic:** integración completa (interfaz en vivo, métricas, LRU y señales) y congelar funcionalidades.
 - **8 dic:** pruebas, manual de uso y matriz de combinaciones.
 - **9 dic:** exposición y entrega.
 
@@ -94,6 +94,22 @@ python src/demo_reloj.py
 python src/main.py
 ```
 
+**Escenarios en JSON.** Corre un escenario de la carpeta `escenarios/` y muestra línea de tiempo, tabla de procesos y métricas. Los parámetros de la línea de comandos pisan los del archivo (ver [docs/escenarios.md](docs/escenarios.md)):
+
+```
+python src/simular.py escenarios/basico.json
+python src/simular.py escenarios/memoria_justa.json --algoritmo RR --quantum 3 --frames 8 --reemplazo LRU
+python src/simular.py escenarios/es_y_senales.json --log
+```
+
+**Matriz de combinaciones.** Corre todas las combinaciones (algoritmo x quantum x memoria x reemplazo) de cada escenario y regenera `docs/combinaciones.md`:
+
+```
+python src/generar_matriz.py
+```
+
+**En Google Colab.** El cuaderno `notebooks/Simulador_SO_Colab.ipynb` explica cómo ver resultados, métricas, línea de tiempo y matriz, y corre todo paso a paso. Descarga el proyecto desde GitHub (**Code > Download ZIP**), sube ese zip al panel de archivos de Colab y abre el cuaderno en colab.research.google.com.
+
 **Pruebas:**
 
 ```
@@ -109,11 +125,16 @@ src/
   kernel/       interrupciones, log transaccional, reloj, manejadores y contratos entre módulos
   processes/    PCB, dispatcher (`dispatcher.py`) y planificadores (`schedulers/`: base, fcfs, sjf, rr)
   memory/       paginación, mapa de frames y reemplazo de páginas
-  metrics/      métricas y línea de tiempo
+  metrics/      recolector de métricas, línea de tiempo y formato de salida
+  scenarios/    configuración, lectura/validación de escenarios JSON, ejecutor y matriz
   ui/           interfaz en vivo
   main.py       demo del núcleo de interrupciones y del log
   demo_reloj.py demo del núcleo de punta a punta
-docs/           arquitectura, contratos entre módulos y manuales
+  simular.py    corre un escenario JSON y muestra métricas
+  generar_matriz.py  genera docs/combinaciones.md
+escenarios/     escenarios de ejemplo en JSON
+notebooks/      cuaderno para correr el simulador en Google Colab
+docs/           arquitectura, contratos entre módulos, escenarios, matriz y manuales
 tests/          pruebas
 ```
 
@@ -121,7 +142,9 @@ tests/          pruebas
 
 - [Arquitectura](docs/arquitectura.md): diseño del simulador, interrupciones, PCB, memoria, reloj y log.
 - [Contratos entre módulos](docs/contratos.md): firmas que deben cumplir el scheduler, el dispatcher y la memoria para conectarse con el núcleo.
-- Manual de uso y matriz de combinaciones: *(pendientes)*
+- [Escenarios, métricas y matriz](docs/escenarios.md): formato JSON, validaciones, definición de cada métrica y cómo se genera la matriz.
+- [Matriz de combinaciones](docs/combinaciones.md): qué cambia en cada combinación de algoritmo, quantum, memoria y reemplazo (generada automáticamente).
+- Manual de uso: *(pendiente)*
 
 ## Integrantes
 

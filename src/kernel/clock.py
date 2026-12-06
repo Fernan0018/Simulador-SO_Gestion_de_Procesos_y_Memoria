@@ -133,6 +133,10 @@ class Reloj:
             pcb.pc += 1
         if s.quantum_restante is not None:
             s.quantum_restante -= 1
+        if pcb.error_en is not None and s.consumido(pcb) == pcb.error_en:
+            # Instrucción inválida del escenario: gana sobre fin de ráfaga, E/S y quantum.
+            s.ic.raise_int(ahora, IntType.DIV_ZERO, pid=pcb.pid)
+            return
         if pcb.rafaga_restante == 0:
             s.ic.raise_int(ahora, IntType.PROCESS_END, pid=pcb.pid)
             return

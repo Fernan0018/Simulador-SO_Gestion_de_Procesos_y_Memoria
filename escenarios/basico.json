@@ -1,0 +1,15 @@
+{
+  "nombre": "Básico: 4 procesos sin E/S",
+  "descripcion": "Cuatro procesos de CPU pura con ráfagas distintas y memoria amplia. Sirve para comparar FCFS, SJF y Round Robin sin ruido de E/S ni reemplazos.",
+  "configuracion": {
+    "algoritmo": "FCFS",
+    "memoria": {"frames": 16, "tamano_frame": 4, "frames_so": 2, "reemplazo": "FIFO", "costo_carga": 2}
+  },
+  "procesos": [
+    {"pid": 1, "llegada": 0, "rafaga": 8, "paginas": 2},
+    {"pid": 2, "llegada": 1, "rafaga": 4, "paginas": 2},
+    {"pid": 3, "llegada": 2, "rafaga": 9, "paginas": 2},
+    {"pid": 4, "llegada": 3, "rafaga": 5, "paginas": 2}
+  ],
+  "matriz": {"quantums": [2, 4], "frames": [16]}
+}
