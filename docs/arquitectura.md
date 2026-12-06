@@ -46,7 +46,7 @@ Manejadores: `handler(tick, **payload)`. Registro: `controller.register(IntType.
 
 ### 3.1 El reloj genera los eventos
 
-El **reloj** (`kernel/clock.py`) es el dueño del tiempo y levanta las interrupciones del sistema: `PROCESS_ARRIVAL`, `IO_REQUEST`, `IO_COMPLETE` (incluye la carga de páginas), `PROCESS_END` y `TIMER`. El scheduler solo decide quién usa la CPU. `PAGE_FAULT` la levanta la memoria dentro de `acceder()`; `SIGNAL` y `DIV_ZERO` vienen del escenario (`reloj.programar(tick, tipo, **payload)`).
+El **reloj** (`kernel/clock.py`) es el dueño del tiempo y levanta las interrupciones del sistema: `PROCESS_ARRIVAL`, `IO_REQUEST`, `IO_COMPLETE` (incluye la carga de páginas), `PROCESS_END` y `TIMER`. El scheduler solo decide quién usa la CPU. `PAGE_FAULT` la levanta la memoria dentro de `acceder()`; `SIGNAL` viene del escenario (`reloj.programar(tick, tipo, **payload)`) y `DIV_ZERO` también: o programado con `reloj.programar`, o por la instrucción de error de un proceso (`pcb.error_en`, ver 5.1), que el reloj levanta al completar ese tick de CPU.
 
 **Modelo de tiempo.** `avanzar()` procesa el instante `t` y deja la CPU trabajando durante [t, t+1). Los efectos de ese trabajo (fin de ráfaga, pedido de E/S, fin de quantum, fallo de página) quedan con tiempo `t+1` y se atienden al inicio del siguiente avance. Por eso un proceso que llega en 0 con ráfaga 3 tiene `fin = 3`.
 
@@ -62,7 +62,7 @@ El **reloj** (`kernel/clock.py`) es el dueño del tiempo y levanta las interrupc
 
 **Duración de una E/S.** Si una E/S de `d` ticks se atiende en el instante `t0`, `IO_COMPLETE` se atiende en `t0 + d`. Lo mismo vale para la carga de una página (`d` = costo de carga).
 
-**Referencias de página.** Regla provisional: en cada tick de CPU el proceso usa la página `consumido % paginas` (recorre sus páginas en ciclo). Está aislada en `Sistema.pagina_de()` para reemplazarla cuando los escenarios definan una secuencia de referencias.
+**Referencias de página.** Si el escenario define `referencias` para el proceso, en cada tick de CPU usa `referencias[consumido % len(referencias)]`. Si no, regla por defecto: la página `consumido % paginas` (recorre sus páginas en ciclo). Está aislada en `Sistema.pagina_de()`.
 
 `ejecutar()` devuelve `TERMINADO` cuando todos los procesos terminaron, `ESTANCADO` cuando nada puede volver a cambiar (por ejemplo, solo quedan procesos SUSPENDIDOS) y `LIMITE` al llegar al máximo de ticks.
 
@@ -101,6 +101,8 @@ Número menor = mayor prioridad (prioridades acordadas por el grupo). Si llega u
 | `espera_es` | `True` mientras el proceso aguarda una E/S o la carga de una página; permite decidir, al recibir `CONT`, si vuelve a BLOQUEADO o a LISTO |
 | `pc` | Contador de programa (ticks/instrucciones ejecutadas), guardado y restaurado por el dispatcher |
 | `registros` | Registros de CPU guardados en el último cambio de contexto |
+| `referencias` | Secuencia de páginas que usa el proceso, una por tick de CPU (la define el escenario; vacía = recorre sus páginas en ciclo) |
+| `error_en` | Tick de CPU en que el proceso ejecuta una instrucción inválida y se levanta `DIV_ZERO` (`None` = sin error) |
 
 ### 5.2 Estados y transiciones
 
@@ -194,15 +196,15 @@ Controles: elegir algoritmo, quantum, `N`, `T`, reemplazo y escenario; iniciar, 
 
 ## 9. Métricas
 
-Por proceso: tiempo de espera, de retorno y de respuesta. Globales: promedios, uso de CPU, rendimiento (procesos por unidad de tiempo), cambios de contexto, fallos de página.
+Por proceso: tiempo de espera, de retorno y de respuesta. Globales: promedios, uso de CPU, rendimiento (procesos por unidad de tiempo), cambios de contexto, fallos de página. Implementadas en `src/metrics/`; las definiciones exactas están en [escenarios.md](escenarios.md).
 
 ## 10. Configuración y escenarios
 
-Parámetros: algoritmo de planificación, quantum, `N`, `T`, `K`, reemplazo, costo de carga de página y número de CPUs (1, acordado por ahora; la CPU debe ser un objeto para poder sumar más sin reescribir). Escenario: lista de procesos (`pid`, llegada, ráfaga, prioridad, páginas, eventos de E/S, instrucción de error opcional) y señales programadas. Formato: **JSON** (acordado).
+Parámetros: algoritmo de planificación, quantum, `N`, `T`, `K`, reemplazo, costo de carga de página y número de CPUs (1, acordado por ahora; la CPU debe ser un objeto para poder sumar más sin reescribir). Escenario: lista de procesos (`pid`, llegada, ráfaga, prioridad, páginas, eventos de E/S, instrucción de error opcional) y señales programadas. Formato: **JSON** (acordado). Implementado en `src/scenarios/`; el formato completo y las validaciones están en [escenarios.md](escenarios.md).
 
 ## 11. Matriz de pruebas
 
-Mantener `docs/combinaciones.md`: para cada combinación (algoritmo x quantum x memoria x reemplazo x escenario) anotar qué cambia en tiempos, estados, fallos de página y cambios de contexto. Cada integrante debe poder explicarla.
+`docs/combinaciones.md` se **genera** con `python src/generar_matriz.py` (no se edita a mano): para cada combinación (algoritmo x quantum x memoria x reemplazo x escenario) anotar qué cambia en tiempos, estados, fallos de página y cambios de contexto. Cada integrante debe poder explicarla.
 
 ## 12. Entregables
 

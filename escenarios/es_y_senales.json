@@ -1,0 +1,20 @@
+{
+  "nombre": "E/S y señales STOP, CONT y KILL",
+  "descripcion": "Escenario de la demo del núcleo: P1 pide E/S, P2 se suspende con STOP y se reanuda con CONT, y P3 es eliminado con KILL antes de terminar.",
+  "configuracion": {
+    "algoritmo": "RR",
+    "quantum": 3,
+    "memoria": {"frames": 16, "tamano_frame": 4, "frames_so": 2, "reemplazo": "FIFO", "costo_carga": 2}
+  },
+  "procesos": [
+    {"pid": 1, "llegada": 0, "rafaga": 6, "paginas": 2, "eventos_es": [{"tick_cpu": 3, "duracion": 2}]},
+    {"pid": 2, "llegada": 1, "rafaga": 4, "paginas": 2},
+    {"pid": 3, "llegada": 2, "rafaga": 8, "paginas": 1}
+  ],
+  "senales": [
+    {"tick": 8,  "pid": 2, "senal": "STOP"},
+    {"tick": 12, "pid": 3, "senal": "KILL"},
+    {"tick": 14, "pid": 2, "senal": "CONT"}
+  ],
+  "matriz": {"quantums": [2, 3], "frames": [16]}
+}

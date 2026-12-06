@@ -63,6 +63,12 @@ class PCB:
     pc: int = 0                             # program counter (ticks/instrucciones ejecutadas)
     registros: Dict[str, int] = field(default_factory=dict)
     # registros de CPU guardados en el último cambio de contexto
+    referencias: List[int] = field(default_factory=list)
+    # Secuencia de páginas que usa el proceso, una por tick de CPU (la define el
+    # escenario). Vacía = regla provisional: recorrer sus páginas en ciclo.
+    error_en: Optional[int] = None
+    # Si no es None: el proceso ejecuta una instrucción inválida (DIV_ZERO) al
+    # completar este tick de CPU. Lo define el escenario.
 
     def __post_init__(self):
         if self.rafaga_restante is None:

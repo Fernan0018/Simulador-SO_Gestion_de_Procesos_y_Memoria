@@ -35,10 +35,12 @@ class Sistema:
     def pagina_de(self, pcb: PCB) -> int:
         """Página que el proceso usa en su próximo tick de CPU.
 
-        Regla provisional: recorre sus páginas en ciclo (0, 1, ..., 0, 1, ...).
-        Cuando los escenarios traigan una secuencia de referencias, solo hay
-        que cambiar este método.
+        Si el escenario define `referencias`, usa esa secuencia (en ciclo si el
+        proceso consume más ticks que referencias). Si no, regla por defecto:
+        recorre sus páginas en ciclo (0, 1, ..., 0, 1, ...).
         """
+        if pcb.referencias:
+            return pcb.referencias[self.consumido(pcb) % len(pcb.referencias)]
         return self.consumido(pcb) % max(1, pcb.paginas)
 
     # --- CPU ---------------------------------------------------------------
