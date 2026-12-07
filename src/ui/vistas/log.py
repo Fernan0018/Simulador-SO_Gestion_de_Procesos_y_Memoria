@@ -28,7 +28,7 @@ class PanelLog:
         self.texto = tk.Text(c, bg=t.FONDO, fg=t.TEXTO, font=f.mono_chica, wrap="none",
                              relief="flat", highlightthickness=1, highlightbackground=t.LINEA,
                              padx=10, pady=8, height=8, cursor="arrow", spacing1=2, spacing3=2)
-        barra = ttk.Scrollbar(c, orient="vertical", command=self.texto.yview)
+        barra = ttk.Scrollbar(c, orient="vertical", command=self._desplazar)
         self.texto.configure(yscrollcommand=barra.set)
         self.texto.grid(row=0, column=0, sticky="nsew")
         barra.grid(row=0, column=1, sticky="ns")
@@ -40,9 +40,21 @@ class PanelLog:
             self.texto.tag_configure(comp, foreground=color)
         self.texto.configure(state="disabled")
         self.eventos = []
+        # Sigue al último evento salvo que el usuario haya subido a mano para leer.
+        self.seguir = True
+        for sec in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
+            self.texto.bind(sec, lambda e: self.texto.after_idle(self._revisar_seguir), add="+")
+
+    def _desplazar(self, *args):
+        self.texto.yview(*args)
+        self._revisar_seguir()
+
+    def _revisar_seguir(self):
+        self.seguir = self.texto.yview()[1] >= 0.999
 
     def limpiar(self):
         self.eventos = []
+        self.seguir = True
         self._escribir([], borrar=True)
 
     def agregar(self, eventos):
@@ -64,7 +76,6 @@ class PanelLog:
 
     def _escribir(self, eventos, borrar=False):
         tx = self.texto
-        al_final = tx.yview()[1] >= 0.999 or not tx.winfo_ismapped()
         tx.configure(state="normal")
         if borrar:
             tx.delete("1.0", "end")
@@ -80,6 +91,5 @@ class PanelLog:
         if eventos:
             tx.tag_add("ultimo", "end-2l linestart", "end-1c")
         tx.configure(state="disabled")
-        if al_final or borrar:
+        if self.seguir or borrar:
             tx.see("end")
-            tx.after_idle(lambda: tx.see("end"))
