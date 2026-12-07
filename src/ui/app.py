@@ -7,6 +7,7 @@ está en marcha; después de cada tick se vacían los eventos que llegaron por
 
 Atajos: Espacio = iniciar / pausar, Flecha derecha = un paso, Ctrl+R = reiniciar.
 """
+import json
 import sys
 import tkinter as tk
 from pathlib import Path
@@ -15,13 +16,15 @@ from tkinter import filedialog, messagebox
 from scenarios import (ConfiguracionInvalida, EscenarioInvalido, cargar_escenario,
                        listar_escenarios)
 from ui import tema as t
-from ui.controlador import SimulacionEnVivo, configuracion_desde_formulario
+from ui.controlador import (SimulacionEnVivo, configuracion_desde_formulario, escenario_a_dict,
+                            procesos_desde_formulario)
 from ui.vistas.barra import BarraSuperior
 from ui.vistas.configuracion import PanelConfiguracion
 from ui.vistas.cpu import PanelCPU
 from ui.vistas.linea_tiempo import LineaTiempo
 from ui.vistas.log import PanelLog
 from ui.vistas.metricas import PanelMetricas
+from ui.vistas.procesos import DialogoAgregar, DialogoQuitar
 from ui.vistas.tablas import MapaFrames, TablaPCB
 
 RAIZ = Path(__file__).resolve().parents[2]
@@ -44,6 +47,7 @@ class App:
         ruta_escenario = Path(ruta_escenario)
         self.rutas.setdefault(ruta_escenario.name, ruta_escenario)
         self.nombre = ruta_escenario.name
+        self.modificado = False         # se agregaron o quitaron procesos sin guardar
         self.sim = SimulacionEnVivo(cargar_escenario(ruta_escenario))
         self.corriendo = False
         self._job = None
@@ -70,7 +74,8 @@ class App:
         cuerpo.rowconfigure(0, weight=1)
 
         self.configuracion = PanelConfiguracion(cuerpo, f, sorted(self.rutas), self.elegir_escenario,
-                                                self.abrir_archivo, self.aplicar)
+                                                self.abrir_archivo, self.aplicar, self.agregar_procesos,
+                                                self.quitar_proceso, self.guardar_escenario)
         self.configuracion.grid(row=0, column=0, sticky="nsw", padx=(0, 16))
 
         principal = tk.Frame(cuerpo, bg=t.FONDO)
@@ -197,8 +202,83 @@ class App:
         self.rutas[ruta.name] = ruta
         self.configuracion.combo.configure(values=sorted(self.rutas))
         self.nombre = ruta.name
+        self.modificado = False
         self.reiniciar(escenario=escenario)
         self.configuracion.cargar(self.nombre, self.sim.escenario, self.sim.config)
+
+    # --- procesos del escenario ----------------------------------------------------------
+
+    def _procesos_cambiaron(self, reiniciado: bool):
+        self.modificado = True
+        if reiniciado:
+            self.log.limpiar()
+            self.linea.seguir = True
+            self.linea.fila0 = 0
+        self.configuracion.actualizar_info(self.sim.escenario)
+        self.refrescar()
+
+    def agregar_procesos(self):
+        self.pausar()
+        self._mostrar_barra()
+        sim = self.sim
+        minimo = sim.reloj.tick if sim.empezada else 0
+        if sim.empezada:
+            aviso = (f"La simulación va por el tick {sim.tick_actual}: los procesos entran en vivo, "
+                     f"sin reiniciar, y deben llegar en el tick {minimo} o después.")
+        else:
+            aviso = "La simulación todavía no empezó: los procesos se suman al escenario."
+        iniciales = {"pid": sim.siguiente_pid(), "cantidad": 1, "llegada": minimo, "separacion": 1,
+                     "rafaga": 5, "paginas": 2, "es_tick": "", "es_duracion": ""}
+
+        def agregar(valores):
+            try:
+                specs = procesos_desde_formulario(valores, [p.pid for p in sim.escenario.procesos], minimo)
+                en_vivo = sim.agregar_procesos(specs)
+            except EscenarioInvalido as e:
+                return str(e)
+            self._procesos_cambiaron(reiniciado=not en_vivo)
+            return None
+
+        DialogoAgregar(self.root, self.f, iniciales, aviso, agregar)
+
+    def quitar_proceso(self):
+        self.pausar()
+        self._mostrar_barra()
+
+        def quitar(pid):
+            try:
+                self.sim.quitar_proceso(pid)
+            except EscenarioInvalido as e:
+                return str(e)
+            self._procesos_cambiaron(reiniciado=True)
+            return None
+
+        DialogoQuitar(self.root, self.f, sorted(p.pid for p in self.sim.escenario.procesos), quitar)
+
+    def guardar_escenario(self):
+        self.pausar()
+        self._mostrar_barra()
+        sugerido = Path(self.nombre).stem + ("_modificado" if self.modificado else "") + ".json"
+        ruta = filedialog.asksaveasfilename(parent=self.root, title="Guardar escenario",
+                                            initialdir=str(CARPETA_ESCENARIOS), initialfile=sugerido,
+                                            defaultextension=".json",
+                                            filetypes=[("Escenarios JSON", "*.json")])
+        if ruta:
+            self.guardar_en(Path(ruta))
+
+    def guardar_en(self, ruta: Path):
+        datos = escenario_a_dict(self.sim.escenario_actual())
+        try:
+            ruta.write_text(json.dumps(datos, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        except OSError as e:
+            messagebox.showerror("No se pudo guardar", str(e), parent=self.root)
+            return
+        self.rutas[ruta.name] = ruta
+        self.configuracion.combo.configure(values=sorted(self.rutas))
+        self.nombre = ruta.name
+        self.modificado = False
+        self.configuracion.v_escenario.set(self.nombre)
+        self._mostrar_barra()
 
     # --- dibujo ---------------------------------------------------------------------------
 
@@ -210,7 +290,8 @@ class App:
         return "LISTA" if self.sim.tick_actual is None else "PAUSADA"
 
     def _mostrar_barra(self):
-        self.barra.mostrar(self.nombre, self._estado(), self.sim.tick_actual,
+        nombre = self.nombre + (" · modificado" if self.modificado else "")
+        self.barra.mostrar(nombre, self._estado(), self.sim.tick_actual,
                            self.corriendo, self.sim.finalizada)
 
     def refrescar(self):

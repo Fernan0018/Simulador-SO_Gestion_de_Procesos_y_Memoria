@@ -8,8 +8,12 @@ de a un tick y redibujar entre tick y tick.
 
 La interfaz se entera de lo que pasa con `log.subscribe(...)`: cada evento del
 log transaccional queda en una cola que la ventana vacía con `eventos_nuevos()`.
+
+Desde la interfaz también se pueden agregar procesos (en vivo, sin reiniciar, si
+llegan en el tick actual o después), quitarlos y guardar el escenario en JSON.
 """
-from typing import Dict, List, Optional
+from dataclasses import replace
+from typing import Dict, Iterable, List, Optional
 
 from kernel.interrupts import IntType
 from kernel.simulacion import construir
@@ -17,7 +21,8 @@ from kernel.transaction_log import Evento, TransactionLog
 from metrics import RecolectorMetricas
 from processes.dispatcher import Dispatcher
 from processes.pcb import Estado
-from scenarios import Configuracion, ConfiguracionInvalida, Escenario
+from scenarios import (Configuracion, ConfiguracionInvalida, Escenario, EscenarioInvalido,
+                       ProcesoSpec, escenario_desde_dict)
 from scenarios.config import crear_memoria, crear_scheduler
 
 # Campos de la configuración que se pueden cambiar desde la interfaz.
@@ -51,6 +56,85 @@ def configuracion_desde_formulario(base: Configuracion, valores: Dict[str, str])
     return base.con(**cambios)
 
 
+MAX_AGREGAR = 500     # procesos que se pueden agregar de una vez
+CAMPOS_PROCESO = {"pid": "PID", "cantidad": "Cantidad", "llegada": "Llegada",
+                  "separacion": "Separación entre llegadas", "rafaga": "Ráfaga",
+                  "paginas": "Páginas", "es_tick": "E/S: tick de CPU", "es_duracion": "E/S: duración"}
+
+
+def procesos_desde_formulario(valores: Dict[str, str], pids_usados: Iterable[int],
+                              llegada_minima: int = 0) -> List[ProcesoSpec]:
+    """Convierte el formulario "Agregar procesos" (texto) en procesos validados.
+
+    Crea `cantidad` procesos iguales con PID consecutivos desde `pid`; el i-ésimo
+    llega en `llegada + i * separacion`. La E/S es opcional (tick de CPU y duración).
+    Lanza `EscenarioInvalido` con un mensaje claro si algo no sirve.
+    """
+    def entero(campo, minimo, opcional=False):
+        texto = str(valores.get(campo, "")).strip()
+        if not texto and opcional:
+            return None
+        try:
+            v = int(texto)
+        except ValueError:
+            raise EscenarioInvalido(
+                f"{CAMPOS_PROCESO[campo]} debe ser un número entero (recibido: {texto!r})") from None
+        if v < minimo:
+            raise EscenarioInvalido(f"{CAMPOS_PROCESO[campo]} debe ser >= {minimo} (recibido: {v})")
+        return v
+
+    pid0, cantidad = entero("pid", 1), entero("cantidad", 1)
+    llegada, separacion = entero("llegada", 0), entero("separacion", 0, opcional=True) or 0
+    rafaga, paginas = entero("rafaga", 1), entero("paginas", 1)
+    es_tick, es_dur = entero("es_tick", 1, opcional=True), entero("es_duracion", 1, opcional=True)
+    if cantidad > MAX_AGREGAR:
+        raise EscenarioInvalido(f"Cantidad: como máximo {MAX_AGREGAR} procesos de una vez")
+    if llegada < llegada_minima:
+        raise EscenarioInvalido(
+            f"Llegada: la simulación ya va por el tick {llegada_minima}, así que el proceso debe "
+            f"llegar en el tick {llegada_minima} o después (para agregarlo antes, reinicia)")
+    if (es_tick is None) != (es_dur is None):
+        raise EscenarioInvalido("E/S: indica el tick de CPU y la duración, o deja ambos vacíos")
+    if es_tick is not None and es_tick >= rafaga:
+        raise EscenarioInvalido(f"E/S: el tick de CPU debe ser menor que la ráfaga ({rafaga})")
+    pids = list(range(pid0, pid0 + cantidad))
+    repetidos = sorted(set(pids) & set(pids_usados))
+    if repetidos:
+        raise EscenarioInvalido(f"PID: ya existe P{repetidos[0]} en el escenario")
+    datos = []
+    for i, pid in enumerate(pids):
+        d = {"pid": pid, "llegada": llegada + i * separacion, "rafaga": rafaga, "paginas": paginas}
+        if es_tick is not None:
+            d["eventos_es"] = [[es_tick, es_dur]]
+        datos.append(d)
+    return list(escenario_desde_dict({"procesos": datos}, origen="nuevo proceso").procesos)
+
+
+def escenario_a_dict(e: Escenario) -> dict:
+    """El escenario en el formato JSON de `docs/escenarios.md` (para guardarlo)."""
+    d = {"nombre": e.nombre}
+    if e.descripcion:
+        d["descripcion"] = e.descripcion
+    d["configuracion"] = e.configuracion.como_dict()
+    procesos = []
+    for p in e.procesos:
+        x = {"pid": p.pid, "llegada": p.llegada, "rafaga": p.rafaga, "prioridad": p.prioridad,
+             "paginas": p.paginas}
+        if p.eventos_es:
+            x["eventos_es"] = [{"tick_cpu": t, "duracion": dur} for t, dur in p.eventos_es]
+        if p.referencias:
+            x["referencias"] = list(p.referencias)
+        if p.error_en is not None:
+            x["error"] = {"tick_cpu": p.error_en}
+        procesos.append(x)
+    d["procesos"] = procesos
+    if e.senales:
+        d["senales"] = [{"tick": s.tick, "pid": s.pid, "senal": s.senal} for s in e.senales]
+    if e.matriz:
+        d["matriz"] = e.matriz
+    return d
+
+
 class SimulacionEnVivo:
     """Una simulación que la interfaz avanza de a un tick."""
 
@@ -82,6 +166,56 @@ class SimulacionEnVivo:
         for s in self.escenario.senales:
             self.reloj.programar(s.tick, IntType.SIGNAL, pid=s.pid, senal=s.senal)
         self.razon: Optional[str] = None        # TERMINADO | ESTANCADO | LIMITE
+
+    # --- procesos del escenario -------------------------------------------------
+
+    @property
+    def empezada(self) -> bool:
+        return self.reloj.tick > 0
+
+    def siguiente_pid(self) -> int:
+        return max((p.pid for p in self.escenario.procesos), default=0) + 1
+
+    def agregar_procesos(self, specs: List[ProcesoSpec]) -> bool:
+        """Agrega procesos al escenario.
+
+        Si la simulación no empezó, simplemente se reinicia con ellos. Si ya empezó,
+        entran en vivo (sin reiniciar): deben llegar en el tick actual o después, y el
+        reloj levanta su PROCESS_ARRIVAL cuando corresponda. Devuelve True si entraron
+        en vivo. El escenario queda con los procesos nuevos, así que Reiniciar los conserva.
+        """
+        usados = {p.pid for p in self.escenario.procesos}
+        for s in specs:
+            if s.pid in usados:
+                raise EscenarioInvalido(f"PID: ya existe P{s.pid} en el escenario")
+            if self.empezada and s.llegada < self.reloj.tick:
+                raise EscenarioInvalido(f"Llegada: P{s.pid} debe llegar en el tick {self.reloj.tick} o después")
+            usados.add(s.pid)
+        self.escenario = replace(self.escenario, procesos=self.escenario.procesos + tuple(specs))
+        if not self.empezada:
+            self.reiniciar()
+            return False
+        for s in specs:
+            pcb = s.crear_pcb()
+            self.procesos.append(pcb)
+            self.sistema.procesos[pcb.pid] = pcb    # el mismo diccionario que usa la memoria
+        self.razon = None                           # puede volver a haber trabajo
+        return True
+
+    def quitar_proceso(self, pid: int) -> None:
+        """Quita un proceso (y sus señales) del escenario y reinicia la simulación."""
+        restantes = tuple(p for p in self.escenario.procesos if p.pid != pid)
+        if len(restantes) == len(self.escenario.procesos):
+            raise EscenarioInvalido(f"No existe P{pid} en el escenario")
+        if not restantes:
+            raise EscenarioInvalido("El escenario debe tener al menos un proceso")
+        self.escenario = replace(self.escenario, procesos=restantes,
+                                 senales=tuple(s for s in self.escenario.senales if s.pid != pid))
+        self.reiniciar()
+
+    def escenario_actual(self) -> Escenario:
+        """El escenario con sus procesos actuales y la configuración que está corriendo."""
+        return replace(self.escenario, configuracion=self.config)
 
     def _al_registrar(self, e: Evento) -> None:
         self._pendientes.append(e)

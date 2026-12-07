@@ -2,7 +2,7 @@
 
 Simulador de un sistema operativo que emula la **gestión de procesos** y la **gestión de memoria** de forma **transaccional**: cada paso y cada cambio de estado del sistema queda registrado y se muestra en tiempo real. Los algoritmos de gestión se ejecutan como respuesta a **interrupciones**, igual que en un sistema operativo real.
 
-> **Estado del proyecto:** en desarrollo. El núcleo (reloj, interrupciones, PCB y manejadores), el dispatcher con cambios de contexto y los planificadores (FCFS, SJF y Round Robin) ya están implementados e integrados. Ya están también los escenarios en JSON, las métricas, la línea de tiempo y la matriz de combinaciones. Falta la interfaz en vivo. Última actualización: 6 de diciembre de 2026.
+> **Estado del proyecto:** en desarrollo. El núcleo (reloj, interrupciones, PCB y manejadores), el dispatcher con cambios de contexto y los planificadores (FCFS, SJF y Round Robin) ya están implementados e integrados. Ya están también los escenarios en JSON, las métricas, la línea de tiempo, la matriz de combinaciones, la interfaz en vivo y el manual de uso. Última actualización: 7 de diciembre de 2026.
 
 ## Qué incluye (objetivo del proyecto)
 
@@ -37,7 +37,7 @@ Simulador de un sistema operativo que emula la **gestión de procesos** y la **g
 | Planificación (FCFS, SJF, RR), dispatcher y cambios de contexto | Percy | Hecho (`src/processes/dispatcher.py`, `src/processes/schedulers/`) |
 | Memoria: paginación, mapa de frames, FIFO y LRU | Angel | Hecho (`src/memory/`) |
 | Escenarios en JSON, métricas y matriz de combinaciones | Paolo | Hecho (`src/scenarios/`, `src/metrics/`, `escenarios/`, `docs/combinaciones.md`) |
-| Interfaz en vivo y manual de uso | Sotelo | Pendiente |
+| Interfaz en vivo y manual de uso | Sotelo | Hecho (`src/ui/`, `src/interfaz.py`, `docs/manual_de_uso.md`) |
 
 **Hitos**
 
@@ -48,7 +48,7 @@ Simulador de un sistema operativo que emula la **gestión de procesos** y la **g
 
 ## Requisitos
 
-- Python 3.10 o superior
+- Python 3.10 o superior, con Tkinter para la interfaz en vivo (viene incluido en el instalador de python.org para Windows y macOS; en Linux puede ser un paquete aparte, por ejemplo `python3-tk` o `tk`)
 - Git (solo para clonar el repositorio)
 
 ## Instalación
@@ -81,6 +81,17 @@ Simulador de un sistema operativo que emula la **gestión de procesos** y la **g
    ```
 
 ## Cómo ejecutar
+
+Todos los comandos se corren desde la carpeta del proyecto, con el entorno virtual activado.
+
+**Interfaz en vivo.** Abre la ventana con el mapa de frames, la línea de tiempo, la tabla de PCB, las métricas y el log paso a paso, que se actualizan en cada tick. Desde la ventana se elige el escenario, el algoritmo, el quantum, la memoria (N, T, K) y el reemplazo, y se controla la simulación (iniciar, pausar, paso a paso, reiniciar y velocidad). También se pueden agregar procesos en vivo (uno o muchos a la vez), quitarlos y guardar el escenario modificado en JSON. Cómo se usa cada pantalla: [manual de uso](docs/manual_de_uso.md).
+
+```
+python src/interfaz.py
+python src/interfaz.py escenarios/memoria_justa.json
+```
+
+![Interfaz en vivo](docs/img/vista_general.png)
 
 **Demo del núcleo de punta a punta.** Corre un escenario con tres procesos, Round Robin, E/S, fallos de página y las señales `STOP`, `CONT` y `KILL`. Muestra cada tick, cada interrupción y cada cambio de estado, y al final una tabla resumen por proceso:
 
@@ -116,7 +127,6 @@ python src/generar_matriz.py
 python -m unittest discover tests
 ```
 
-*(Esta sección se actualizará con los pasos de la interfaz en vivo cuando esté lista.)*
 
 ## Estructura del proyecto
 
@@ -127,14 +137,17 @@ src/
   memory/       paginación, mapa de frames y reemplazo de páginas
   metrics/      recolector de métricas, línea de tiempo y formato de salida
   scenarios/    configuración, lectura/validación de escenarios JSON, ejecutor y matriz
-  ui/           interfaz en vivo
+  ui/           interfaz en vivo (Tkinter): controlador, ventana y un archivo por panel en `vistas/`
+  interfaz.py   abre la interfaz en vivo
   main.py       demo del núcleo de interrupciones y del log
   demo_reloj.py demo del núcleo de punta a punta
   simular.py    corre un escenario JSON y muestra métricas
   generar_matriz.py  genera docs/combinaciones.md
 escenarios/     escenarios de ejemplo en JSON
 notebooks/      cuaderno para correr el simulador en Google Colab
-docs/           arquitectura, contratos entre módulos, escenarios, matriz y manuales
+docs/           arquitectura, contratos entre módulos, escenarios, matriz y manual de uso
+  img/          capturas de la interfaz usadas en el manual
+  manual/       manual de uso en PDF (y su fuente en Typst)
 tests/          pruebas
 ```
 
@@ -144,7 +157,7 @@ tests/          pruebas
 - [Contratos entre módulos](docs/contratos.md): firmas que deben cumplir el scheduler, el dispatcher y la memoria para conectarse con el núcleo.
 - [Escenarios, métricas y matriz](docs/escenarios.md): formato JSON, validaciones, definición de cada métrica y cómo se genera la matriz.
 - [Matriz de combinaciones](docs/combinaciones.md): qué cambia en cada combinación de algoritmo, quantum, memoria y reemplazo (generada automáticamente).
-- Manual de uso: *(pendiente)*
+- [Manual de uso](docs/manual_de_uso.md): instalación, cada pantalla de la interfaz, opciones, escenarios, recorridos guiados y problemas frecuentes. Versión para enviar: [PDF](docs/manual/manual_de_uso.pdf).
 
 ## Integrantes
 

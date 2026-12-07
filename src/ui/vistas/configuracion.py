@@ -8,7 +8,7 @@ from ui import tema as t
 
 class PanelConfiguracion(tk.Frame):
     def __init__(self, padre, f: t.Fuentes, nombres_escenarios, al_elegir_escenario,
-                 al_abrir_archivo, al_aplicar):
+                 al_abrir_archivo, al_aplicar, al_agregar, al_quitar, al_guardar):
         super().__init__(padre, bg=t.PANEL, highlightthickness=1, highlightbackground=t.BORDE)
         self.f = f
         c = tk.Frame(self, bg=t.PANEL)
@@ -57,10 +57,25 @@ class PanelConfiguracion(tk.Frame):
 
         self.lbl_error = tk.Label(c, text="", font=f.cuerpo, fg=t.AMBAR, bg=t.PANEL,
                                   wraplength=240, justify="left")
-        self.lbl_error.pack(fill="x", pady=(10, 0))
+        self.lbl_error.pack(fill="x", pady=(6, 0))
+
+        tk.Frame(c, bg=t.BORDE, height=1).pack(fill="x", pady=(8, 14))
+        cab = tk.Frame(c, bg=t.PANEL)
+        cab.pack(fill="x", pady=(0, 10))
+        tk.Label(cab, text="// PROCESOS", font=f.etiqueta, fg=t.ACENTO_CLARO, bg=t.PANEL).pack(side="left")
+        self.lbl_cantidad = tk.Label(cab, text="", font=f.mono_chica, fg=t.TEXTO_SUAVE, bg=t.PANEL)
+        self.lbl_cantidad.pack(side="right")
+        botones = tk.Frame(c, bg=t.PANEL)
+        botones.pack(fill="x")
+        for i, (texto, cmd) in enumerate((("+ Agregar", al_agregar), ("− Quitar", al_quitar),
+                                          ("Guardar…", al_guardar))):
+            b = t.boton(botones, f, texto, cmd, primario=(i == 0))
+            b.configure(padx=4)
+            b.grid(row=0, column=i, sticky="ew", padx=(0 if i == 0 else 6, 0))
+            botones.columnconfigure(i, weight=1, uniform="proc")
         self.lbl_info = tk.Label(c, text="", font=f.cuerpo, fg=t.TEXTO_SUAVE, bg=t.PANEL,
                                  wraplength=240, justify="left", anchor="w")
-        self.lbl_info.pack(fill="x", pady=(6, 0))
+        self.lbl_info.pack(fill="x", pady=(12, 0))
 
     # --- construcción ------------------------------------------------------------
 
@@ -100,10 +115,15 @@ class PanelConfiguracion(tk.Frame):
             self.v[k].set(str(v))
         self._algoritmo_cambiado()
         self.mostrar_error("")
+        self.actualizar_info(escenario)
+
+    def actualizar_info(self, escenario: Escenario):
+        """Descripción, cantidad de procesos y señales del escenario."""
+        n = len(escenario.procesos)
+        self.lbl_cantidad.configure(text=f"{n} en el escenario")
         info = []
         if escenario.descripcion:
             info.append(escenario.descripcion)
-        info.append(f"{len(escenario.procesos)} procesos.")
         if escenario.senales:
             info.append("Señales programadas: " + ", ".join(
                 f"{s.senal} P{s.pid} (t={s.tick})" for s in sorted(escenario.senales, key=lambda s: s.tick)) + ".")

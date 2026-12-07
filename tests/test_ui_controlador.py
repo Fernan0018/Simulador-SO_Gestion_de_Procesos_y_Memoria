@@ -8,9 +8,10 @@ RAIZ = Path(__file__).resolve().parent.parent
 if str(RAIZ / "src") not in sys.path:
     sys.path.insert(0, str(RAIZ / "src"))
 
-from scenarios import (Configuracion, ConfiguracionInvalida, cargar_escenario,
+from scenarios import (Configuracion, ConfiguracionInvalida, EscenarioInvalido, cargar_escenario,
                        ejecutar_escenario, escenario_desde_dict, listar_escenarios)
-from ui.controlador import SimulacionEnVivo, configuracion_desde_formulario
+from ui.controlador import (SimulacionEnVivo, configuracion_desde_formulario, escenario_a_dict,
+                            procesos_desde_formulario)
 
 ESCENARIOS = listar_escenarios(RAIZ / "escenarios")
 
@@ -126,6 +127,103 @@ class TestConfiguracionDesdeFormulario(unittest.TestCase):
             configuracion_desde_formulario(Configuracion(), {"frames": "4", "frames_so": "4"})
 
 
+def formulario(**cambios):
+    base = {"pid": "10", "cantidad": "1", "llegada": "0", "separacion": "1", "rafaga": "4",
+            "paginas": "2", "es_tick": "", "es_duracion": ""}
+    return {**base, **{k: str(v) for k, v in cambios.items()}}
+
+
+class TestAgregarProcesos(unittest.TestCase):
+    def test_formulario_crea_varios_procesos(self):
+        specs = procesos_desde_formulario(formulario(cantidad=3, llegada=2, separacion=5,
+                                                     es_tick=2, es_duracion=3), [1, 2])
+        self.assertEqual([(p.pid, p.llegada) for p in specs], [(10, 2), (11, 7), (12, 12)])
+        self.assertTrue(all(p.eventos_es == ((2, 3),) and p.rafaga == 4 for p in specs))
+
+    def test_formulario_errores_claros(self):
+        casos = [(dict(pid="x"), "PID"), (dict(pid=1), "ya existe P1"),
+                 (dict(es_tick=2), "E/S"), (dict(es_tick=4, es_duracion=1), "menor que la ráfaga"),
+                 (dict(rafaga=0), "Ráfaga"), (dict(cantidad=10_000), "máximo"),
+                 (dict(llegada=3), "tick 5")]
+        for cambios, texto in casos:
+            with self.subTest(cambios=cambios), self.assertRaisesRegex(EscenarioInvalido, texto):
+                procesos_desde_formulario(formulario(**{"llegada": 5, **cambios}), [1], llegada_minima=5)
+
+    def test_agregar_antes_de_empezar_reinicia(self):
+        sim = SimulacionEnVivo(cargar_escenario(RAIZ / "escenarios" / "basico.json"))
+        en_vivo = sim.agregar_procesos(procesos_desde_formulario(formulario(pid=5), [1, 2, 3, 4]))
+        self.assertFalse(en_vivo)
+        self.assertEqual(len(sim.procesos), 5)
+        self.assertEqual(sim.siguiente_pid(), 6)
+
+    def test_agregar_en_vivo_da_lo_mismo_que_tenerlo_desde_el_inicio(self):
+        """Agregar un proceso a mitad de la simulación (que llega después) da el mismo
+        resultado que correr el escenario con ese proceso desde el principio."""
+        for ruta in ESCENARIOS:
+            with self.subTest(escenario=ruta.name):
+                e = cargar_escenario(ruta)
+                sim = SimulacionEnVivo(e)
+                for _ in range(4):
+                    sim.paso()
+                pids = [p.pid for p in e.procesos]
+                specs = procesos_desde_formulario(
+                    formulario(pid=max(pids) + 1, cantidad=2, llegada=6, separacion=3, rafaga=5,
+                               es_tick=2, es_duracion=2), pids, llegada_minima=sim.reloj.tick)
+                self.assertTrue(sim.agregar_procesos(specs))
+                correr_todo(sim)
+                r = ejecutar_escenario(sim.escenario)
+                self.assertEqual(sim.razon, r.razon)
+                self.assertEqual(sim.metricas(), r.metricas)
+                self.assertEqual(sim.linea_tiempo(), r.linea_tiempo)
+
+    def test_agregar_despues_de_terminar_sigue_la_simulacion(self):
+        sim = SimulacionEnVivo(esc([{"pid": 1, "llegada": 0, "rafaga": 2}]))
+        correr_todo(sim)
+        self.assertEqual(sim.razon, "TERMINADO")
+        sim.agregar_procesos(procesos_desde_formulario(
+            formulario(pid=2, llegada=sim.reloj.tick), [1], llegada_minima=sim.reloj.tick))
+        self.assertFalse(sim.finalizada)
+        correr_todo(sim)
+        self.assertEqual(sim.razon, "TERMINADO")
+        self.assertEqual(sim.metricas()["globales"]["completados"], 2)
+
+    def test_no_se_puede_agregar_en_el_pasado(self):
+        sim = SimulacionEnVivo(esc([{"pid": 1, "llegada": 0, "rafaga": 9}]))
+        for _ in range(5):
+            sim.paso()
+        spec = escenario_desde_dict({"procesos": [{"pid": 2, "llegada": 1, "rafaga": 2}]}).procesos
+        with self.assertRaises(EscenarioInvalido):
+            sim.agregar_procesos(list(spec))
+        self.assertEqual(len(sim.escenario.procesos), 1)
+
+    def test_quitar_proceso_y_sus_senales(self):
+        sim = SimulacionEnVivo(cargar_escenario(RAIZ / "escenarios" / "es_y_senales.json"))
+        sim.paso()
+        sim.quitar_proceso(2)
+        self.assertIsNone(sim.tick_actual)
+        self.assertEqual([p.pid for p in sim.escenario.procesos], [1, 3])
+        self.assertTrue(all(s.pid != 2 for s in sim.escenario.senales))
+        with self.assertRaises(EscenarioInvalido):
+            sim.quitar_proceso(99)
+
+    def test_no_se_puede_quitar_el_ultimo(self):
+        sim = SimulacionEnVivo(esc([{"pid": 1, "llegada": 0, "rafaga": 2}]))
+        with self.assertRaises(EscenarioInvalido):
+            sim.quitar_proceso(1)
+
+    def test_guardar_y_volver_a_cargar_da_el_mismo_escenario(self):
+        for ruta in ESCENARIOS:
+            with self.subTest(escenario=ruta.name):
+                e = cargar_escenario(ruta)
+                self.assertEqual(escenario_desde_dict(escenario_a_dict(e)), e)
+
+    def test_escenario_actual_usa_la_configuracion_aplicada(self):
+        sim = SimulacionEnVivo(cargar_escenario(ESCENARIOS[0]))
+        sim.reiniciar(sim.config.con(algoritmo="SJF", frames=8))
+        guardado = escenario_desde_dict(escenario_a_dict(sim.escenario_actual()))
+        self.assertEqual((guardado.configuracion.algoritmo, guardado.configuracion.frames), ("SJF", 8))
+
+
 class TestVentana(unittest.TestCase):
     """Abre la ventana real y corre cada escenario completo. Se salta sin pantalla."""
 
@@ -138,6 +236,7 @@ class TestVentana(unittest.TestCase):
         self.root.withdraw()
 
     def tearDown(self):
+        self.root.update()          # deja correr lo pendiente antes de cerrar
         self.root.destroy()
 
     def test_corre_todos_los_escenarios(self):
@@ -151,6 +250,42 @@ class TestVentana(unittest.TestCase):
                 self.root.update_idletasks()
                 self.assertEqual(app._estado(), app.sim.razon)
                 self.assertEqual(app.barra.lbl_tick.cget("text"), f"{app.sim.tick_actual:03d}")
+
+    def test_agregar_quitar_y_guardar_desde_la_ventana(self):
+        import tempfile
+        from ui.app import App
+        from ui.vistas.procesos import DialogoAgregar, DialogoQuitar
+        app = App(self.root, RAIZ / "escenarios" / "basico.json")
+        for _ in range(3):
+            app.paso()
+        app.agregar_procesos()
+        dialogo = [w for w in self.root.winfo_children() if isinstance(w, DialogoAgregar)][0]
+        self.assertEqual(dialogo.v["pid"].get(), "5")
+        self.assertEqual(dialogo.v["llegada"].get(), "3")
+        dialogo.v["llegada"].set("1")
+        dialogo._ok()                                   # en el pasado: error, sigue abierto
+        self.assertIn("tick 3", dialogo.lbl_error.cget("text"))
+        dialogo.v["llegada"].set("4")
+        dialogo.v["cantidad"].set("2")
+        dialogo._ok()
+        self.assertFalse(dialogo.winfo_exists())
+        self.assertEqual(app.sim.tick_actual, 2)        # entró en vivo, sin reiniciar
+        self.assertEqual(len(app.sim.procesos), 6)
+        self.assertIn("modificado", app.barra.lbl_escenario.cget("text"))
+        while not app.sim.finalizada:
+            app.paso()
+        self.assertEqual(app.sim.razon, "TERMINADO")
+        app.quitar_proceso()
+        dq = [w for w in self.root.winfo_children() if isinstance(w, DialogoQuitar)][0]
+        dq.v.set("P6")
+        dq._ok()
+        self.assertEqual(len(app.sim.escenario.procesos), 5)
+        with tempfile.TemporaryDirectory() as tmp:
+            ruta = Path(tmp) / "mio.json"
+            app.guardar_en(ruta)
+            self.assertEqual(len(cargar_escenario(ruta).procesos), 5)
+        self.assertEqual(app.nombre, "mio.json")
+        self.assertNotIn("modificado", app.barra.lbl_escenario.cget("text"))
 
     def test_aplicar_configuracion_invalida_muestra_error(self):
         from ui.app import App
