@@ -20,6 +20,13 @@ class Scheduler(ABC):
         self.log = log
         self.quantum: Optional[int] = quantum
         self._tick_actual: int = 0
+        self._siguiente_prioridad: int = 0
+
+    def _asignar_prioridad_cola(self, pcb: PCB) -> int:
+        """Asigna `pcb.prioridad` según el orden de ingreso a LISTOS (0, 1, 2...; 0 > 1)."""
+        pcb.prioridad = self._siguiente_prioridad
+        self._siguiente_prioridad += 1
+        return pcb.prioridad
 
     def vincular_log(self, log) -> None:
         """Asocia el TransactionLog del sistema al planificador."""

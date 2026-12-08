@@ -88,7 +88,7 @@ Número menor = mayor prioridad (prioridades acordadas por el grupo). Si llega u
 |-------|-------------|
 | `pid` | Identificador único |
 | `estado` | Ver 5.2 |
-| `prioridad` | Entero (menor = más importante) |
+| `prioridad` | Entero (menor = más importante, `0 > 1`). Al ingresar a la cola de listos se asigna secuencialmente según el orden de ingreso (`0, 1, 2...`) y se usa para desempatar en SJF no expropiativo |
 | `llegada` | Tick de llegada |
 | `rafaga_cpu` / `rafaga_restante` | CPU total y pendiente |
 | `eventos_es` | Lista de (tick de CPU en que pide E/S, duración) |

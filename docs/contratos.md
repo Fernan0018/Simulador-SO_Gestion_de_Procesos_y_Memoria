@@ -29,7 +29,7 @@ Cuándo llama el núcleo a `agregar`: al llegar un proceso (NUEVO a LISTO), al t
 Criterios por algoritmo implementado:
 
 - **FCFS** (`SchedulerFCFS`): orden FIFO estricto de llegada a la cola (`quantum=None`).
-- **SJF** (`SchedulerSJF`, no expropiativo): el de menor `rafaga_restante`; ante empate, el que entró antes a la cola (desempate FIFO, `quantum=None`).
+- **SJF** (`SchedulerSJF`): el de menor `rafaga_restante` (`quantum=None`); en modo no expropiativo (`expropiativo=False`) desempata por menor `pcb.prioridad` (asignada automáticamente según el orden de ingreso a la cola de listos: `0, 1, 2...` con `0 > 1`). En modo expropiativo (`expropiativo=True`, SRTF) desaloja al proceso en CPU si entra uno con `rafaga_restante` estrictamente menor.
 - **Round Robin** (`SchedulerRR(quantum=...)`): cola FIFO con `quantum` entero positivo configurable (por defecto `2`). El reloj reinicia el quantum cada vez que un proceso toma la CPU y levanta `TIMER` al agotarse.
 
 `listos()` la usan el log (evento `TICK`) y la interfaz para mostrar la cola de listos tal como está. En FCFS y Round Robin es el orden de la cola; en SJF, el orden de menor a mayor `rafaga_restante` (con el mismo desempate FIFO de `siguiente()`).

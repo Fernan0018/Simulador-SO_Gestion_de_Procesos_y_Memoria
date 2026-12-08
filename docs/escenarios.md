@@ -77,7 +77,7 @@ Solo `procesos` es obligatorio. Todo lo demás toma los valores acordados (secci
 | `pid` | sí | Entero >= 1, único |
 | `llegada` | sí | Tick de llegada (>= 0) |
 | `rafaga` | sí | Ticks de CPU que necesita (>= 1) |
-| `prioridad` | no | Entero, menor = más importante (se guarda en el PCB; ningún algoritmo actual la usa) |
+| `prioridad` | no | Entero, menor = más importante (`0 > 1`). Al ingresar a la cola de listos se asigna automáticamente según el orden de ingreso (`0, 1, 2...`) y se utiliza como criterio de desempate en SJF no expropiativo |
 | `paginas` | no | Cantidad de páginas (>= 1, por defecto 1) |
 | `eventos_es` | no | Lista de `{"tick_cpu": n, "duracion": d}` (o `[n, d]`). El proceso pide E/S al completar `n` ticks de CPU, con `1 <= n < rafaga`; no puede haber dos en el mismo `n` |
 | `referencias` | no | Página que usa en cada tick de CPU (valores `0 .. paginas-1`). Si el proceso consume más ticks que referencias, la secuencia se repite. Sin `referencias`: recorre sus páginas en ciclo (0, 1, ..., 0, 1, ...) |

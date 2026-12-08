@@ -273,6 +273,38 @@ class TestSchedulerSJF(unittest.TestCase):
         self.assertEqual(reloj2.ejecutar(), "TERMINADO")
         self.assertEqual((p4.fin, p3.fin), (6, 11))
 
+    def test_prioridad_se_asigna_secuencialmente_al_ingresar_a_listos(self):
+        for sched in (SchedulerFCFS(log=self.log), SchedulerSJF(log=self.log), SchedulerRR(quantum=2, log=self.log)):
+            with self.subTest(scheduler=sched.nombre):
+                p1 = pcb_listo(1, rafaga=5, llegada=0, log=self.log)
+                p2 = pcb_listo(2, rafaga=2, llegada=1, log=self.log)
+                p3 = pcb_listo(3, rafaga=4, llegada=2, log=self.log)
+                sched.agregar(p1, tick=0)
+                sched.agregar(p2, tick=1)
+                sched.agregar(p3, tick=2)
+                self.assertEqual([p1.prioridad, p2.prioridad, p3.prioridad], [0, 1, 2])
+
+    def test_sjf_no_expropiativo_desempata_por_prioridad_de_cola_listos_tras_es(self):
+        # P1 (llegada=0, ráfaga=5) entra primero a listos (prioridad=0), corre 3 ticks [0,3)
+        # y pide E/S de 2 ticks -> vuelve a listos en t=5 con rafaga_restante=2.
+        # P2 (llegada=1, ráfaga=4) entra en t=1 (prioridad=1) y corre [3,7).
+        # P3 (llegada=4, ráfaga=2) entra en t=4 (prioridad=2) ANTES de que P1 vuelva de E/S en t=5 (prioridad=3).
+        # En t=7 empatan P3 (restante=2, prioridad=2) y P1 (restante=2, prioridad=3):
+        # debe ganar P3 (menor prioridad numérica: 2 < 3) aunque P1 tenga menor llegada (0 < 4).
+        p1 = PCB(1, llegada=0, rafaga_cpu=5, eventos_es=[(3, 2)])
+        p2 = PCB(2, llegada=1, rafaga_cpu=4)
+        p3 = PCB(3, llegada=4, rafaga_cpu=2)
+        reloj = construir([p1, p2, p3], scheduler=SchedulerSJF(expropiativo=False), echo=False)
+        self.assertEqual(reloj.ejecutar(), "TERMINADO")
+
+        self.assertEqual((p2.prioridad, p3.prioridad, p1.prioridad), (1, 2, 3))
+        self.assertEqual(p2.fin, 7)
+        self.assertEqual((p3.primera_ejecucion, p3.fin), (7, 9))   # P3 gana el desempate por prioridad (2 < 3)
+        self.assertEqual(p1.fin, 11)                               # P1 corre de 9 a 11
+
+        seleccionados = eventos(reloj.s.log, "SCHED_SELECCION", componente="SCHED")
+        self.assertEqual([e.pid for e in seleccionados], [1, 2, 3, 1])
+
 
 class TestSchedulerRR(unittest.TestCase):
     def test_quantum_invalido_lanza_error(self):
