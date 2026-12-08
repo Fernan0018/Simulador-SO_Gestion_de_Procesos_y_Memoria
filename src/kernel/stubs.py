@@ -1,13 +1,13 @@
 """Versiones básicas (provisionales) de los módulos de los demás integrantes.
 
 Sirven para que el núcleo corra de punta a punta mientras no existan las
-versiones reales. Cumplen las firmas de `kernel/contratos.py`.
+versiones reales. Cumplen las firmas de `docs/contratos.md`.
 """
 from collections import deque
 from typing import Optional
 
 from kernel.interrupts import IntType
-from processes.pcb import PCB, Estado
+from processes.pcb import PCB
 
 
 class SchedulerBasico:
@@ -28,21 +28,6 @@ class SchedulerBasico:
 
     def listos(self) -> list:
         return list(self.cola)
-
-
-class DispatcherBasico:
-    def __init__(self, log):
-        self.log = log
-        self.cambios_contexto = 0
-
-    def despachar(self, tick: int, saliente: Optional[PCB], entrante: PCB) -> None:
-        if saliente is not None and saliente is not entrante:
-            self.cambios_contexto += 1
-            self.log.log(tick, "DISPATCH",
-                         f"Cambio de contexto P{saliente.pid} -> P{entrante.pid}",
-                         evento="CAMBIO_CONTEXTO", pid=entrante.pid,
-                         saliente=saliente.pid, total=self.cambios_contexto)
-        entrante.cambiar_estado(tick, Estado.EJECUCION, self.log, causa="dispatcher")
 
 
 class MemoriaSinFallos:

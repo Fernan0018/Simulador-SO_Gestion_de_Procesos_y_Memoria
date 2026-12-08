@@ -22,13 +22,12 @@ Requisitos que condicionan el diseño:
 ```
 src/
   kernel/       interrupts.py, transaction_log.py, clock.py (reloj), handlers.py (manejadores),
-                sistema.py (estado compartido), simulacion.py (construir), contratos.py (firmas),
+                sistema.py (estado compartido), simulacion.py (construir),
                 stubs.py (módulos provisionales hasta que existan los reales)
   processes/    pcb.py, dispatcher.py, schedulers/ (base.py, fcfs.py, sjf.py, rr.py)
   memory/       paginación, mapa de frames, reemplazo (fifo, lru)
   metrics/      cálculo de métricas y línea de tiempo desde los eventos
   ui/           interfaz en vivo
-  main.py       punto de entrada
   demo_reloj.py demo del núcleo de punta a punta por consola
 docs/           arquitectura, manual de uso, cómo ejecutar, matriz de pruebas
 tests/          pruebas
@@ -137,7 +136,7 @@ El estado SUSPENDIDO queda incluido (acordado) para las señales `STOP` / `CONT`
   - Integración con el log del núcleo: `vincular_log(log)` y `fijar_tick(tick)` permiten registrar `SCHED_ENCOLAR`, `SCHED_SELECCION` y `SCHED_EXPROPIACION`.
 - **Dispatcher** (`src/processes/dispatcher.py`): *ejecuta* el cambio de contexto decidido por el scheduler mediante `despachar(tick, saliente, entrante)`. Mantiene el contexto activo de la CPU (`ContextoCPU`: `pid`, `pc`, `registros` y `tabla_paginas`), guarda el contexto del saliente en su PCB (`guardar_contexto`, también llamado por `Sistema.liberar_cpu()`), carga el del entrante (`cargar_contexto`) pasándolo de LISTO a EJECUCION (`causa="dispatcher"`), **mantiene el contador acumulativo `cambios_contexto`** (expuesto también vía `metricas()`) y registra el evento `CAMBIO_CONTEXTO` (componente `DISPATCH`) en el log transaccional cuando `saliente` existe y es distinto de `entrante`.
 
-Las firmas completas y las reglas de cada módulo están en [contratos.md](contratos.md) (y en `src/kernel/contratos.py`).
+Las firmas completas y las reglas de cada módulo están en [contratos.md](contratos.md).
 
 Algoritmos implementados (`src/processes/schedulers/`):
 

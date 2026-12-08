@@ -1,6 +1,6 @@
 # Contratos entre módulos
 
-Este documento define cómo se conectan el **núcleo** (reloj y manejadores, de Fernando) con el **scheduler y el dispatcher** (Percy) y con la **memoria** (Angel). Si cumples estas firmas, tu módulo funciona con el resto sin tocar el núcleo. Las firmas en código están en `src/kernel/contratos.py`, y `src/kernel/stubs.py` trae versiones básicas de cada módulo como ejemplo y para probar mientras tanto.
+Este documento define cómo se conectan el **núcleo** (reloj y manejadores, de Fernando) con el **scheduler y el dispatcher** (Percy) y con la **memoria** (Angel). Si cumples estas firmas, tu módulo funciona con el resto sin tocar el núcleo. `src/kernel/stubs.py` trae versiones básicas de cada módulo como ejemplo y para probar mientras tanto.
 
 ## 1. Reglas generales
 

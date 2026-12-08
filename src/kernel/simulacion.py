@@ -17,7 +17,7 @@ def construir(procesos: List[PCB], scheduler=None, dispatcher=None,
               log: Optional[TransactionLog] = None, echo: bool = True) -> Reloj:
     """Devuelve el `Reloj` de una simulación nueva (`reloj.s` es el `Sistema`).
 
-    - `scheduler` y `dispatcher`: instancias que cumplan `kernel/contratos.py`.
+    - `scheduler` y `dispatcher`: instancias que cumplan `docs/contratos.md`.
     - `crear_memoria(log, ic, procesos)`: clase o función que devuelve el gestor de
       memoria. Recibe el log, el controlador de interrupciones (para levantar
       PAGE_FAULT) y el diccionario pid -> PCB.

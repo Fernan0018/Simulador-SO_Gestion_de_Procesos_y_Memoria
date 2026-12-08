@@ -1,6 +1,6 @@
 """Interfaz base para los planificadores de corto plazo (Scheduler).
 
-Sigue la sección 5.3 de docs/arquitectura.md y src/kernel/contratos.py.
+Sigue la sección 5.3 de docs/arquitectura.md y docs/contratos.md.
 El Scheduler únicamente administra la cola de procesos LISTOS y decide cuál
 es el siguiente proceso en tomar la CPU; no cambia estados ni ejecuta el
 cambio de contexto (responsabilidad del Dispatcher).

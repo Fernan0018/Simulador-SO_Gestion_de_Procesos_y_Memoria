@@ -2,7 +2,7 @@
 
 Simulador de un sistema operativo que emula la **gestión de procesos** y la **gestión de memoria** de forma **transaccional**: cada paso y cada cambio de estado del sistema queda registrado y se muestra en tiempo real. Los algoritmos de gestión se ejecutan como respuesta a **interrupciones**, igual que en un sistema operativo real.
 
-> **Estado del proyecto:** en desarrollo. El núcleo (reloj, interrupciones, PCB y manejadores), el dispatcher con cambios de contexto y los planificadores (FCFS, SJF y Round Robin) ya están implementados e integrados. Ya están también los escenarios en JSON, las métricas, la línea de tiempo, la matriz de combinaciones, la interfaz en vivo y el manual de uso. Última actualización: 7 de diciembre de 2026.
+> **Estado del proyecto:** en desarrollo. El núcleo (reloj, interrupciones, PCB y manejadores), el dispatcher con cambios de contexto y los planificadores (FCFS, SJF y Round Robin) ya están implementados e integrados. Ya están también los escenarios en JSON, las métricas, la línea de tiempo, la matriz de combinaciones, la interfaz en vivo y el manual de uso. Última actualización: 8 de diciembre de 2026.
 
 ## Qué incluye (objetivo del proyecto)
 
@@ -99,12 +99,6 @@ python src/interfaz.py escenarios/memoria_justa.json
 python src/demo_reloj.py
 ```
 
-**Demo del núcleo de interrupciones y del log.** Muestra cómo se encolan y se atienden las interrupciones según su prioridad:
-
-```
-python src/main.py
-```
-
 **Escenarios en JSON.** Corre un escenario de la carpeta `escenarios/` y muestra línea de tiempo, tabla de procesos y métricas. Los parámetros de la línea de comandos pisan los del archivo (ver [docs/escenarios.md](docs/escenarios.md)):
 
 ```
@@ -132,14 +126,13 @@ python -m unittest discover tests
 
 ```
 src/
-  kernel/       interrupciones, log transaccional, reloj, manejadores y contratos entre módulos
+  kernel/       interrupciones, log transaccional, reloj y manejadores
   processes/    PCB, dispatcher (`dispatcher.py`) y planificadores (`schedulers/`: base, fcfs, sjf, rr)
   memory/       paginación, mapa de frames y reemplazo de páginas
   metrics/      recolector de métricas, línea de tiempo y formato de salida
   scenarios/    configuración, lectura/validación de escenarios JSON, ejecutor y matriz
   ui/           interfaz en vivo (Tkinter): controlador, ventana y un archivo por panel en `vistas/`
   interfaz.py   abre la interfaz en vivo
-  main.py       demo del núcleo de interrupciones y del log
   demo_reloj.py demo del núcleo de punta a punta
   simular.py    corre un escenario JSON y muestra métricas
   generar_matriz.py  genera docs/combinaciones.md

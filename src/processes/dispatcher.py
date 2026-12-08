@@ -1,7 +1,7 @@
 """Dispatcher (despachador) y manejo de cambio de contexto en la CPU.
 
 Sigue la sección 5.3 de docs/arquitectura.md y el contrato en
-src/kernel/contratos.py.
+docs/contratos.md.
 
 El Scheduler únicamente decide qué proceso listo sigue; el Dispatcher ejecuta
 el cambio de proceso en la CPU: guarda el contexto del proceso saliente en su
