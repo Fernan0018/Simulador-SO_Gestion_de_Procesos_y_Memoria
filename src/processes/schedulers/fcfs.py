@@ -17,6 +17,7 @@ class SchedulerFCFS(Scheduler):
 
     def agregar(self, pcb: PCB, tick: Optional[int] = None,
                 motivo: Optional[str] = None) -> None:
+        self._asignar_prioridad_cola(pcb)
         self.cola.append(pcb)
         detalle = f" ({motivo})" if motivo else ""
         self._registrar(
