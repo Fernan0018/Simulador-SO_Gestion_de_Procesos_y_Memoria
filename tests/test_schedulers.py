@@ -161,6 +161,118 @@ class TestSchedulerSJF(unittest.TestCase):
         self.assertEqual(p1.fin, 9)   # P1 (restante=2) corre de 7 a 9
         self.assertEqual(p3.fin, 12)  # P3 (restante=3) corre de 9 a 12
 
+    def test_sjf_expropiativo_false_por_defecto_y_no_expropia(self):
+        self.assertFalse(self.sched.expropiativo)
+        sched_no_exp = SchedulerSJF(log=self.log, expropiativo=False)
+        self.assertFalse(sched_no_exp.expropiativo)
+
+        p1 = PCB(1, llegada=0, rafaga_cpu=7)
+        p2 = PCB(2, llegada=2, rafaga_cpu=4)
+        p3 = PCB(3, llegada=4, rafaga_cpu=1)
+        p4 = PCB(4, llegada=5, rafaga_cpu=4)
+        reloj = construir([p1, p2, p3, p4], scheduler=SchedulerSJF(expropiativo=False), echo=False)
+        self.assertEqual(reloj.ejecutar(), "TERMINADO")
+
+        # En no expropiativo, P1 corre de 0 a 7 completo; luego P3(7-8), P2(8-12), P4(12-16).
+        self.assertEqual((p1.primera_ejecucion, p1.fin), (0, 7))
+        self.assertEqual((p3.primera_ejecucion, p3.fin), (7, 8))
+        self.assertEqual((p2.primera_ejecucion, p2.fin), (8, 12))
+        self.assertEqual((p4.primera_ejecucion, p4.fin), (12, 16))
+        self.assertEqual(reloj.s.dispatcher.cambios_contexto, 3)
+        self.assertEqual(eventos(reloj.s.log, "SCHED_EXPROPIACION", componente="SCHED"), [])
+
+    def test_srtf_debe_expropiar_unitario_y_empate(self):
+        sched = SchedulerSJF(log=self.log, expropiativo=True)
+        en_cpu = pcb_listo(1, rafaga=4, llegada=0, log=self.log)
+        # Cola vacía: no expropia
+        self.assertFalse(sched.debe_expropiar(en_cpu))
+        # Empate (4 == 4): NO debe expropiar
+        p2 = pcb_listo(2, rafaga=4, llegada=1, log=self.log)
+        sched.agregar(p2, tick=1)
+        self.assertFalse(sched.debe_expropiar(en_cpu))
+        # Estrictamente menor (3 < 4): SÍ debe expropiar
+        p3 = pcb_listo(3, rafaga=3, llegada=2, log=self.log)
+        sched.agregar(p3, tick=2)
+        self.assertTrue(sched.debe_expropiar(en_cpu))
+
+    def test_srtf_caso_clasico_orden_metricas_y_log(self):
+        # Caso clásico SRTF:
+        # P1(llegada=0, ráfaga=7), P2(2, 4), P3(4, 1), P4(5, 4)
+        # Orden esperado: P1(0-2), P2(2-4), P3(4-5), P2(5-7), P4(7-11), P1(11-16)
+        p1 = PCB(1, llegada=0, rafaga_cpu=7)
+        p2 = PCB(2, llegada=2, rafaga_cpu=4)
+        p3 = PCB(3, llegada=4, rafaga_cpu=1)
+        p4 = PCB(4, llegada=5, rafaga_cpu=4)
+        reloj = construir([p1, p2, p3, p4], scheduler=SchedulerSJF(expropiativo=True), echo=False)
+        self.assertEqual(reloj.ejecutar(), "TERMINADO")
+
+        ticks = eventos(reloj.s.log, "TICK", componente="RELOJ")
+        secuencia_cpu = [e.pid for e in ticks if e.pid is not None]
+        esperada = [1, 1, 2, 2, 3, 2, 2, 4, 4, 4, 4, 1, 1, 1, 1, 1]
+        self.assertEqual(secuencia_cpu, esperada)
+
+        self.assertEqual((p1.primera_ejecucion, p1.fin, p1.espera), (0, 16, 9))
+        self.assertEqual((p2.primera_ejecucion, p2.fin, p2.espera), (2, 7, 1))
+        self.assertEqual((p3.primera_ejecucion, p3.fin, p3.espera), (4, 5, 0))
+        self.assertEqual((p4.primera_ejecucion, p4.fin, p4.espera), (7, 11, 2))
+
+        # 5 cambios de contexto: P1->P2(2), P2->P3(4), P3->P2(5), P2->P4(7), P4->P1(11)
+        self.assertEqual(reloj.s.dispatcher.cambios_contexto, 5)
+        cambios = eventos(reloj.s.log, "CAMBIO_CONTEXTO", componente="DISPATCH")
+        self.assertEqual(
+            [(e.tick, e.datos["saliente"], e.datos["entrante"]) for e in cambios],
+            [(2, 1, 2), (4, 2, 3), (5, 3, 2), (7, 2, 4), (11, 4, 1)],
+        )
+
+        expropiaciones = eventos(reloj.s.log, "SCHED_EXPROPIACION", componente="SCHED")
+        self.assertEqual([(e.tick, e.pid) for e in expropiaciones], [(2, 1), (4, 2)])
+        self.assertTrue(all(e.datos["expropiativo"] is True for e in expropiaciones))
+
+    def test_srtf_empate_no_expropia_en_simulacion(self):
+        # P1 llega en 0 con ráfaga 6 -> en t=2 le quedan 4 ticks.
+        # P2 llega en 2 con ráfaga 4 -> empate (4 == 4), NO debe expropiar a P1.
+        p1 = PCB(1, llegada=0, rafaga_cpu=6)
+        p2 = PCB(2, llegada=2, rafaga_cpu=4)
+        reloj = construir([p1, p2], scheduler=SchedulerSJF(expropiativo=True), echo=False)
+        self.assertEqual(reloj.ejecutar(), "TERMINADO")
+
+        self.assertEqual((p1.primera_ejecucion, p1.fin), (0, 6))
+        self.assertEqual((p2.primera_ejecucion, p2.fin), (6, 10))
+        self.assertEqual(reloj.s.dispatcher.cambios_contexto, 1)
+        self.assertEqual(eventos(reloj.s.log, "SCHED_EXPROPIACION", componente="SCHED"), [])
+
+    def test_srtf_expropia_al_desbloquearse_tras_es(self):
+        # P1 (ráfaga 4) corre 2 ticks [0,2) y pide E/S de 2 ticks -> vuelve en t=4 con restante=2.
+        # P2 llega en t=2 con ráfaga 5 -> corre [2,4), en t=4 le quedan 3 ticks.
+        # Al volver P1 (restante=2 < 3), P1 expropia a P2 en t=4, termina en t=6, y P2 sigue [6,9).
+        p1 = PCB(1, llegada=0, rafaga_cpu=4, eventos_es=[(2, 2)])
+        p2 = PCB(2, llegada=2, rafaga_cpu=5)
+        reloj = construir([p1, p2], scheduler=SchedulerSJF(expropiativo=True), echo=False)
+        self.assertEqual(reloj.ejecutar(), "TERMINADO")
+
+        ticks = eventos(reloj.s.log, "TICK", componente="RELOJ")
+        self.assertEqual([e.pid for e in ticks if e.pid is not None], [1, 1, 2, 2, 1, 1, 2, 2, 2])
+        self.assertEqual((p1.fin, p2.fin), (6, 9))
+        expropiaciones = eventos(reloj.s.log, "SCHED_EXPROPIACION", componente="SCHED")
+        self.assertEqual([(e.tick, e.pid) for e in expropiaciones], [(4, 2)])
+
+    def test_construir_soporta_parametro_expropiativo(self):
+        p1 = PCB(1, llegada=0, rafaga_cpu=7)
+        p2 = PCB(2, llegada=2, rafaga_cpu=4)
+        reloj = construir([p1, p2], scheduler=SchedulerSJF(), expropiativo=True, echo=False)
+        self.assertTrue(reloj.s.scheduler.expropiativo)
+        self.assertEqual(reloj.ejecutar(), "TERMINADO")
+        self.assertEqual((p2.fin, p1.fin), (6, 11))
+
+        # También funciona sin pasar scheduler explícito
+        p3 = PCB(1, llegada=0, rafaga_cpu=7)
+        p4 = PCB(2, llegada=2, rafaga_cpu=4)
+        reloj2 = construir([p3, p4], expropiativo=True, echo=False)
+        self.assertIsInstance(reloj2.s.scheduler, SchedulerSJF)
+        self.assertTrue(reloj2.s.scheduler.expropiativo)
+        self.assertEqual(reloj2.ejecutar(), "TERMINADO")
+        self.assertEqual((p4.fin, p3.fin), (6, 11))
+
 
 class TestSchedulerRR(unittest.TestCase):
     def test_quantum_invalido_lanza_error(self):
