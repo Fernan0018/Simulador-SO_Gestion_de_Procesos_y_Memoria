@@ -53,11 +53,20 @@ class Sistema:
             self.quantum_restante = None
 
     def asignar_cpu(self, tick: int) -> None:
-        """Si la CPU está libre, el scheduler elige y el dispatcher cambia el contexto."""
-        if self.cpu is not None:
-            return
+        """Si la CPU está libre (o el scheduler decide expropiar), elige y despacha."""
         if hasattr(self.scheduler, "fijar_tick"):
             self.scheduler.fijar_tick(tick)
+        if self.cpu is not None:
+            debe_expropiar = getattr(self.scheduler, "debe_expropiar", None)
+            if debe_expropiar is None or not debe_expropiar(self.cpu):
+                return
+            saliente = self.cpu
+            self.liberar_cpu(saliente)
+            saliente.cambiar_estado(tick, Estado.LISTO, self.log, causa="EXPROPIACION")
+            if hasattr(self.scheduler, "al_expropiar"):
+                self.scheduler.al_expropiar(saliente, tick=tick)
+            else:
+                self.scheduler.agregar(saliente)
         pcb = self.scheduler.siguiente()
         if pcb is None:
             return

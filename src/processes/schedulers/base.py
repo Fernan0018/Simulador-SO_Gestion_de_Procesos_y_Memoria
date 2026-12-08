@@ -62,3 +62,7 @@ class Scheduler(ABC):
     @abstractmethod
     def listos(self) -> List[PCB]:
         """Devuelve los procesos listos en el orden en que `siguiente()` los elegiría."""
+
+    def debe_expropiar(self, en_cpu: PCB) -> bool:
+        """Indica si algún proceso en la cola de listos debe expropiar a `en_cpu`."""
+        return False
