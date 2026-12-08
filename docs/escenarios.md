@@ -142,7 +142,7 @@ El `RecolectorMetricas` se suscribe al log (`log.subscribe`) y cuenta en vivo; e
 
 Se cumple siempre: **útiles + perdidos + ociosos = tiempo total** (hay un test que lo comprueba en todos los escenarios).
 
-**Línea de tiempo.** `construir_linea_tiempo(log.entries, procesos)` devuelve el estado de cada proceso en cada tick (`ticks`, `pids`, `cpu`, `estados`, `interrupciones`), construido solo con la foto `TICK` y las `INT_ATENDIDA` del log. `formatear_linea_tiempo` la dibuja en texto; la interfaz puede usar los mismos datos.
+**Línea de tiempo.** `RecolectorMetricas.linea_tiempo()` devuelve el estado de cada proceso en cada tick (`ticks`, `pids`, `cpu`, `estados`, `interrupciones`), construido solo con la foto `TICK` y las `INT_ATENDIDA` del log; también puede reconstruirse desde un log terminado con `RecolectorMetricas.desde_log(log)`. `formatear_linea_tiempo` la dibuja en texto; la interfaz usa los mismos datos.
 
 ## 5. Matriz de combinaciones
 

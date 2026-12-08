@@ -1,21 +1,10 @@
 """Línea de tiempo: estado de cada proceso en cada tick, e interrupciones.
 
-La construye `RecolectorMetricas` (en vivo, desde el log). `construir_linea_tiempo`
-la reconstruye de un log ya terminado, por si se quiere revisar un log guardado.
+La construye `RecolectorMetricas` (en vivo, desde el log); aquí solo se formatea
+como texto para la consola, la matriz y el cuaderno.
 """
-from typing import Iterable
-
-from metrics.recolector import RecolectorMetricas
-
 SIMBOLOS = {"NUEVO": "-", "LISTO": "L", "EJECUCION": "E", "BLOQUEADO": "B",
             "SUSPENDIDO": "S", "TERMINADO": "."}
-
-
-def construir_linea_tiempo(entries: Iterable, procesos: Iterable) -> dict:
-    r = RecolectorMetricas(pids=[p.pid for p in procesos])
-    for e in entries:
-        r.observar(e)
-    return r.linea_tiempo()
 
 
 def formatear_linea_tiempo(lt: dict, ancho: int = 40) -> str:
