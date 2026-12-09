@@ -127,8 +127,8 @@ class LineaTiempo:
 
     def _info_por_defecto(self):
         self.lbl_info.configure(
-            text=t.LEYENDA_INT + "  |  Mouse sobre un tick: detalle · rueda: procesos · "
-                                 "Shift + rueda: ticks anteriores", fg=t.TEXTO_TENUE)
+            text=t.LEYENDA_INT + " · ◆ = expropiación SRTF  |  mouse: detalle · rueda / Shift+rueda: "
+                                 "desplazar", fg=t.TEXTO_TENUE)
 
     def _al_mover(self, e):
         j = (e.x - IZQ) // (CELDA + SEP)
@@ -142,9 +142,11 @@ class LineaTiempo:
         for i in ints:
             tx = i["tipo"] + (f"({i['senal']})" if "senal" in i else "")
             partes.append(tx + (f" P{i['pid']}" if i["pid"] is not None else ""))
+        exp = self.lt.get("expropiaciones", {}).get(tick, [])
+        extra = "".join(f" · SRTF: P{p} expropiado" for p in exp)
         self.lbl_info.configure(
             text=f"t={tick} · CPU: {'P' + str(cpu) if cpu is not None else 'libre'} · "
-                 f"interrupciones: {', '.join(partes) or 'ninguna'}", fg=t.AMBAR)
+                 f"interrupciones: {', '.join(partes) or 'ninguna'}{extra}", fg=t.AMBAR)
 
     # --- dibujo -----------------------------------------------------------------------
 
@@ -183,6 +185,8 @@ class LineaTiempo:
                 cv.create_line(x, y + ALTO - 1, x + CELDA, y + ALTO - 1, fill=t.ACENTO, width=2)
             cv.create_text(x + CELDA / 2, y + ALTO / 2, text=f"P{cpu}" if cpu is not None else "—",
                            font=fc, fill=t.TEXTO if cpu is not None else t.TEXTO_APAGADO)
+            if tick in lt.get("expropiaciones", {}):     # SRTF: aquí se expropió la CPU
+                cv.create_polygon(x, y, x + 8, y, x, y + 8, fill=t.ACENTO_CLARO, outline="")
             # interrupciones
             ints = lt["interrupciones"].get(tick, [])
             y = self._y_int

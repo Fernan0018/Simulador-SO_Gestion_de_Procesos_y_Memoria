@@ -17,6 +17,7 @@ class PanelConfiguracion(tk.Frame):
         self.v_escenario = tk.StringVar()
         self.v_algoritmo = tk.StringVar(value="FCFS")
         self.v_reemplazo = tk.StringVar(value="FIFO")
+        self.v_expropiativo = tk.BooleanVar(value=False)
         self.v = {k: tk.StringVar() for k in ("quantum", "costo_carga", "frames",
                                                "tamano_frame", "frames_so")}
 
@@ -32,7 +33,14 @@ class PanelConfiguracion(tk.Frame):
 
         self._campo(c, "Algoritmo")
         t.segmentado(c, f, self.v_algoritmo, ("FCFS", "SJF", "RR"),
-                     comando=self._algoritmo_cambiado).pack(fill="x", pady=(0, 12))
+                     comando=self._algoritmo_cambiado).pack(fill="x", pady=(0, 8))
+        # Solo con SJF: expropiativo (SRTF). Se deshabilita y desmarca con FCFS y RR.
+        self.chk_expropiativo = tk.Checkbutton(
+            c, text="Modo expropiativo (SRTF)", variable=self.v_expropiativo, font=f.cuerpo,
+            bg=t.PANEL, fg=t.TEXTO, selectcolor=t.CAMPO, activebackground=t.PANEL,
+            activeforeground=t.ACENTO_CLARO, disabledforeground=t.TEXTO_TENUE,
+            highlightthickness=0, bd=0, anchor="w", cursor="hand2")
+        self.chk_expropiativo.pack(fill="x", pady=(0, 12))
 
         dos = tk.Frame(c, bg=t.PANEL)
         dos.pack(fill="x", pady=(0, 12))
@@ -97,16 +105,22 @@ class PanelConfiguracion(tk.Frame):
 
     def _algoritmo_cambiado(self):
         rr = self.v_algoritmo.get() == "RR"
+        sjf = self.v_algoritmo.get() == "SJF"
         self.spin_quantum.configure(state="normal" if rr else "disabled")
+        self.chk_expropiativo.configure(state="normal" if sjf else "disabled")
+        if not sjf:
+            self.v_expropiativo.set(False)
         if rr and not self.v["quantum"].get().strip():
             self.v["quantum"].set("2")
 
     # --- datos ---------------------------------------------------------------------
 
-    def cargar(self, nombre_escenario: str, escenario: Escenario, config: Configuracion):
+    def cargar(self, nombre_escenario: str, escenario: Escenario, config: Configuracion,
+               expropiativo: bool = False):
         """Muestra en el formulario la configuración que está corriendo."""
         self.v_escenario.set(nombre_escenario)
         self.v_algoritmo.set(config.algoritmo)
+        self.v_expropiativo.set(bool(expropiativo))
         self.v_reemplazo.set(config.reemplazo)
         valores = {"quantum": config.quantum if config.quantum is not None else "",
                    "costo_carga": config.costo_carga, "frames": config.frames,
@@ -134,6 +148,7 @@ class PanelConfiguracion(tk.Frame):
         d = {k: v.get() for k, v in self.v.items()}
         d["algoritmo"] = self.v_algoritmo.get()
         d["reemplazo"] = self.v_reemplazo.get()
+        d["expropiativo"] = self.v_expropiativo.get()
         return d
 
     def mostrar_error(self, texto: str):

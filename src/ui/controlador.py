@@ -31,6 +31,12 @@ NOMBRES_CAMPOS = {"quantum": "Quantum", "frames": "N (frames)", "tamano_frame": 
                   "frames_so": "K (frames del SO)", "costo_carga": "Carga de página"}
 
 
+def expropiativo_desde_formulario(valores: Dict[str, str]) -> bool:
+    """SJF expropiativo (SRTF): solo cuenta si el algoritmo elegido es SJF."""
+    return (str(valores.get("algoritmo", "")).strip().upper() == "SJF"
+            and bool(valores.get("expropiativo", False)))
+
+
 def configuracion_desde_formulario(base: Configuracion, valores: Dict[str, str]) -> Configuracion:
     """Convierte lo que escribió el usuario (texto) en una `Configuracion` validada.
 
@@ -138,19 +144,35 @@ def escenario_a_dict(e: Escenario) -> dict:
 class SimulacionEnVivo:
     """Una simulación que la interfaz avanza de a un tick."""
 
-    def __init__(self, escenario: Escenario, configuracion: Optional[Configuracion] = None):
+    def __init__(self, escenario: Escenario, configuracion: Optional[Configuracion] = None,
+                 expropiativo: bool = False):
         self.escenario = escenario
-        self.reiniciar(configuracion or escenario.configuracion)
+        self.expropiativo = False
+        self.reiniciar(configuracion or escenario.configuracion, expropiativo=expropiativo)
 
     # --- ciclo de vida ------------------------------------------------------
 
     def reiniciar(self, configuracion: Optional[Configuracion] = None,
-                  escenario: Optional[Escenario] = None) -> None:
-        """Vuelve al tick 0 (con otra configuración o escenario, si se pasan)."""
+                  escenario: Optional[Escenario] = None,
+                  expropiativo: Optional[bool] = None) -> None:
+        """Vuelve al tick 0 (con otra configuración o escenario, si se pasan).
+
+        `expropiativo` activa SJF expropiativo (SRTF); solo tiene efecto con SJF. Si no
+        se pasa, se mantiene el modo actual (al cambiar de escenario vuelve a False,
+        porque el formato JSON de los escenarios todavía no lo guarda).
+        """
         if escenario is not None:
             self.escenario = escenario
             configuracion = configuracion or escenario.configuracion
+            if expropiativo is None:
+                expropiativo = False
         self.config: Configuracion = configuracion or self.config
+        if expropiativo is not None:
+            self.expropiativo = bool(expropiativo)
+        self.expropiativo = self.expropiativo and self.config.algoritmo == "SJF"
+        self.expropiaciones = 0
+        self.ultima_expropiacion: Optional[Evento] = None
+        self._expropiados_por_tick: Dict[int, List[int]] = {}
         self.log = TransactionLog(echo=False)
         self.procesos = self.escenario.crear_pcbs()
         self.recolector = RecolectorMetricas(self.log, pids=[p.pid for p in self.procesos])
@@ -162,7 +184,8 @@ class SimulacionEnVivo:
                                dispatcher=Dispatcher(self.log),
                                crear_memoria=crear_memoria(self.config),
                                costo_carga=self.config.costo_carga,
-                               log=self.log)
+                               log=self.log,
+                               expropiativo=self.expropiativo)
         for s in self.escenario.senales:
             self.reloj.programar(s.tick, IntType.SIGNAL, pid=s.pid, senal=s.senal)
         self.razon: Optional[str] = None        # TERMINADO | ESTANCADO | LIMITE
@@ -221,6 +244,10 @@ class SimulacionEnVivo:
         self._pendientes.append(e)
         if e.evento == "CAMBIO_CONTEXTO":
             self.ultimo_cambio_contexto = e
+        elif e.evento == "SCHED_EXPROPIACION" and self.expropiativo:   # RR también lo usa (timer)
+            self.expropiaciones += 1
+            self.ultima_expropiacion = e
+            self._expropiados_por_tick.setdefault(e.tick, []).append(e.pid)
 
     def _razon_fin(self) -> Optional[str]:
         # Mismo orden que `Reloj.ejecutar`, para dar exactamente los mismos resultados.
@@ -270,7 +297,7 @@ class SimulacionEnVivo:
         pcb = s.cpu
         info = {"pid": None, "quantum": s.scheduler.quantum, "quantum_restante": None,
                 "pc": None, "rafaga_restante": None, "pagina": None,
-                "algoritmo": self.config.algoritmo}
+                "algoritmo": self.nombre_algoritmo()}
         if pcb is None:
             return info
         ctx = getattr(s.dispatcher, "contexto_activo", None)
@@ -280,6 +307,9 @@ class SimulacionEnVivo:
                     rafaga_restante=pcb.rafaga_restante,
                     pagina=s.pagina_de(pcb))
         return info
+
+    def nombre_algoritmo(self) -> str:
+        return "SJF · SRTF" if self.expropiativo else self.config.algoritmo
 
     def colas(self) -> Dict[str, List[int]]:
         s = self.sistema
@@ -295,6 +325,7 @@ class SimulacionEnVivo:
             filas.append({"pid": p.pid, "estado": p.estado.value, "llegada": p.llegada,
                           "rafaga": p.rafaga_cpu, "restante": p.rafaga_restante, "pc": p.pc,
                           "paginas": p.paginas, "tabla": tabla or "—", "espera": p.espera,
+                          "prioridad": None if p.estado == Estado.NUEVO else p.prioridad,
                           "primera_ejecucion": p.primera_ejecucion, "fin": p.fin,
                           "causa_fin": self.recolector.causa_fin.get(p.pid)})
         return filas
@@ -303,7 +334,11 @@ class SimulacionEnVivo:
         return self.sistema.memoria.mapa_frames()
 
     def linea_tiempo(self) -> dict:
-        return self.recolector.linea_tiempo()
+        """La del recolector; con SRTF agrega `expropiaciones`: tick -> PID desalojados."""
+        lt = self.recolector.linea_tiempo()
+        if self._expropiados_por_tick:
+            lt["expropiaciones"] = {k: list(v) for k, v in self._expropiados_por_tick.items()}
+        return lt
 
     def metricas(self) -> dict:
         return self.recolector.resumen(self.procesos, self.sistema.dispatcher.cambios_contexto,

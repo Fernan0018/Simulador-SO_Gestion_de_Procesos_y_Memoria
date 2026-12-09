@@ -17,7 +17,7 @@ from scenarios import (ConfiguracionInvalida, EscenarioInvalido, cargar_escenari
                        listar_escenarios)
 from ui import tema as t
 from ui.controlador import (SimulacionEnVivo, configuracion_desde_formulario, escenario_a_dict,
-                            procesos_desde_formulario)
+                            expropiativo_desde_formulario, procesos_desde_formulario)
 from ui.vistas.barra import BarraSuperior
 from ui.vistas.configuracion import PanelConfiguracion
 from ui.vistas.cpu import PanelCPU
@@ -55,7 +55,8 @@ class App:
 
         self._construir()
         self._atajos()
-        self.configuracion.cargar(self.nombre, self.sim.escenario, self.sim.config)
+        self.configuracion.cargar(self.nombre, self.sim.escenario, self.sim.config,
+                                 self.sim.expropiativo)
         self.refrescar()
 
     # --- armado de la ventana ---------------------------------------------------------
@@ -165,22 +166,24 @@ class App:
         self.sim.paso()
         self.refrescar()
 
-    def reiniciar(self, configuracion=None, escenario=None):
+    def reiniciar(self, configuracion=None, escenario=None, expropiativo=None):
         self.pausar()
-        self.sim.reiniciar(configuracion, escenario)
+        self.sim.reiniciar(configuracion, escenario, expropiativo)
         self.log.limpiar()
         self.linea.seguir = True
         self.linea.fila0 = 0
         self.refrescar()
 
     def aplicar(self):
+        valores = self.configuracion.leer()
         try:
-            cfg = configuracion_desde_formulario(self.sim.config, self.configuracion.leer())
+            cfg = configuracion_desde_formulario(self.sim.config, valores)
         except ConfiguracionInvalida as e:
             self.configuracion.mostrar_error(str(e))
             return
-        self.reiniciar(configuracion=cfg)
-        self.configuracion.cargar(self.nombre, self.sim.escenario, self.sim.config)
+        self.reiniciar(configuracion=cfg, expropiativo=expropiativo_desde_formulario(valores))
+        self.configuracion.cargar(self.nombre, self.sim.escenario, self.sim.config,
+                                 self.sim.expropiativo)
 
     def elegir_escenario(self, nombre: str):
         self._cargar(self.rutas[nombre])
@@ -204,7 +207,8 @@ class App:
         self.nombre = ruta.name
         self.modificado = False
         self.reiniciar(escenario=escenario)
-        self.configuracion.cargar(self.nombre, self.sim.escenario, self.sim.config)
+        self.configuracion.cargar(self.nombre, self.sim.escenario, self.sim.config,
+                                 self.sim.expropiativo)
 
     # --- procesos del escenario ----------------------------------------------------------
 
@@ -279,6 +283,11 @@ class App:
         self.modificado = False
         self.configuracion.v_escenario.set(self.nombre)
         self._mostrar_barra()
+        if self.sim.expropiativo:
+            messagebox.showinfo(
+                "Escenario guardado",
+                "El modo expropiativo (SRTF) no se guarda en el archivo: el formato JSON de los "
+                "escenarios todavía no lo admite. Al abrirlo, vuelve a marcarlo.", parent=self.root)
 
     # --- dibujo ---------------------------------------------------------------------------
 
@@ -298,7 +307,8 @@ class App:
         sim = self.sim
         self.log.agregar(sim.eventos_nuevos())
         self.cpu.mostrar(sim.cpu(), sim.colas())
-        self.metricas.mostrar(sim.metricas(), sim.config.reemplazo, sim.ultimo_cambio_contexto)
+        self.metricas.mostrar(sim.metricas(), sim.config.reemplazo, sim.ultimo_cambio_contexto,
+                              sim.expropiaciones if sim.expropiativo else None)
         self.linea.mostrar(sim.linea_tiempo())
         self.frames.mostrar(sim.mapa_frames(), sim.config)
         self.pcb.mostrar(sim.filas_pcb())
