@@ -16,9 +16,14 @@ from metrics import RecolectorMetricas
 from processes.dispatcher import Dispatcher
 from scenarios.config import crear_memoria, crear_scheduler
 from ui.controlador import (SimulacionEnVivo, configuracion_desde_formulario, escenario_a_dict,
-                            expropiativo_desde_formulario, procesos_desde_formulario)
+                            procesos_desde_formulario)
 
 ESCENARIOS = listar_escenarios(RAIZ / "escenarios")
+
+
+def sin_marcas(lt: dict) -> dict:
+    """La línea de tiempo sin las marcas de expropiación que agrega la interfaz."""
+    return {k: v for k, v in lt.items() if k != "expropiaciones"}
 
 
 def correr_todo(sim: SimulacionEnVivo) -> int:
@@ -45,7 +50,7 @@ class TestSimulacionEnVivo(unittest.TestCase):
                 m = sim.metricas()
                 self.assertEqual(m["procesos"], r.metricas["procesos"])
                 self.assertEqual(m["globales"], r.metricas["globales"])
-                self.assertEqual(sim.linea_tiempo(), r.linea_tiempo)
+                self.assertEqual(sin_marcas(sim.linea_tiempo()), r.linea_tiempo)
 
     def test_antes_de_empezar(self):
         sim = SimulacionEnVivo(cargar_escenario(ESCENARIOS[0]))
@@ -179,7 +184,7 @@ class TestAgregarProcesos(unittest.TestCase):
                 r = ejecutar_escenario(sim.escenario)
                 self.assertEqual(sim.razon, r.razon)
                 self.assertEqual(sim.metricas(), r.metricas)
-                self.assertEqual(sim.linea_tiempo(), r.linea_tiempo)
+                self.assertEqual(sin_marcas(sim.linea_tiempo()), r.linea_tiempo)
 
     def test_agregar_despues_de_terminar_sigue_la_simulacion(self):
         sim = SimulacionEnVivo(esc([{"pid": 1, "llegada": 0, "rafaga": 2}]))
@@ -237,14 +242,17 @@ class TestSJFExpropiativo(unittest.TestCase):
     """Caso clásico de docs/guia_ui_sjf_expropiativo.md."""
 
     def sim(self, expropiativo=True):
-        sim = SimulacionEnVivo(esc(CLASICO), expropiativo=expropiativo)
-        sim.reiniciar(sim.config.con(algoritmo="SJF"), expropiativo=expropiativo)
+        sim = SimulacionEnVivo(esc(CLASICO))
+        sim.reiniciar(sim.config.con(algoritmo="SJF", expropiativo=expropiativo))
         return sim
 
     def test_formulario_solo_con_sjf(self):
-        self.assertTrue(expropiativo_desde_formulario({"algoritmo": "SJF", "expropiativo": True}))
-        self.assertFalse(expropiativo_desde_formulario({"algoritmo": "SJF", "expropiativo": False}))
-        self.assertFalse(expropiativo_desde_formulario({"algoritmo": "RR", "expropiativo": True}))
+        base = Configuracion()
+        leer = lambda alg, ex: configuracion_desde_formulario(
+            base, {"algoritmo": alg, "expropiativo": ex}).expropiativo
+        self.assertTrue(leer("SJF", True))
+        self.assertFalse(leer("SJF", False))
+        self.assertFalse(leer("RR", True))
 
     def test_caso_clasico_srtf(self):
         """Avanzar tick a tick con SRTF da lo mismo que el núcleo corriendo solo
@@ -284,12 +292,18 @@ class TestSJFExpropiativo(unittest.TestCase):
         sim = self.sim()
         sim.reiniciar(sim.config.con(algoritmo="RR"))
         self.assertFalse(sim.expropiativo)
-        sim.reiniciar(sim.config.con(algoritmo="SJF"), expropiativo=True)
+        sim.reiniciar(sim.config.con(algoritmo="SJF", expropiativo=True))
         self.assertTrue(sim.expropiativo)
         sim.reiniciar()                                  # Reiniciar conserva el modo
         self.assertTrue(sim.expropiativo)
         sim.reiniciar(escenario=cargar_escenario(ESCENARIOS[0]))
         self.assertFalse(sim.expropiativo)
+
+    def test_guardar_conserva_srtf(self):
+        sim = self.sim()
+        guardado = escenario_desde_dict(escenario_a_dict(sim.escenario_actual()))
+        self.assertTrue(guardado.configuracion.expropiativo)
+        self.assertTrue(SimulacionEnVivo(guardado).expropiativo)
 
     def test_prioridad_por_ingreso_en_la_tabla(self):
         sim = self.sim(expropiativo=False)
