@@ -52,7 +52,6 @@ class TestPlanificacion(unittest.TestCase):
 
 class TestEntradaSalida(unittest.TestCase):
     def test_es_dura_lo_pedido(self):
-        # pide E/S de 3 ticks al consumir 2; vuelve en 2 + 3 = 5 y termina en 7
         p = PCB(1, 0, 4, eventos_es=[(2, 3)])
         reloj, _ = corre([p])
         self.assertEqual(p.fin, 7)
@@ -61,7 +60,6 @@ class TestEntradaSalida(unittest.TestCase):
         p1 = PCB(1, 0, 3, eventos_es=[(1, 4)])
         p2 = PCB(2, 0, 3)
         reloj, _ = corre([p1, p2])
-        # P1 corre 1 tick y se bloquea hasta t=5; P2 usa la CPU de 1 a 4
         self.assertEqual(p2.fin, 4)
         self.assertEqual(p1.fin, 7)
 
@@ -106,14 +104,14 @@ class TestSenalesProgramadas(unittest.TestCase):
         self.assertEqual(p.fin, 3)
 
     def test_stop_en_bloqueado_y_cont_despues_de_que_la_es_termino(self):
-        p = PCB(1, 0, 4, eventos_es=[(1, 3)])       # se bloquea en t=1, E/S lista en t=4
+        p = PCB(1, 0, 4, eventos_es=[(1, 3)])
         reloj = construir([p], echo=False)
         reloj.programar(2, IntType.SIGNAL, pid=1, senal="STOP")
         reloj.programar(6, IntType.SIGNAL, pid=1, senal="CONT")
         self.assertEqual(reloj.ejecutar(), "TERMINADO")
         fin_es = eventos(reloj, "ES_COMPLETADA_SUSPENDIDO")
         self.assertEqual([e.tick for e in fin_es], [4])
-        self.assertEqual(p.fin, 9)                  # 3 ticks más desde t=6
+        self.assertEqual(p.fin, 9)
 
     def test_cont_antes_de_que_termine_la_es_vuelve_a_bloqueado(self):
         p = PCB(1, 0, 4, eventos_es=[(1, 3)])
@@ -121,7 +119,7 @@ class TestSenalesProgramadas(unittest.TestCase):
         reloj.programar(2, IntType.SIGNAL, pid=1, senal="STOP")
         reloj.programar(3, IntType.SIGNAL, pid=1, senal="CONT")
         self.assertEqual(reloj.ejecutar(), "TERMINADO")
-        self.assertEqual(p.fin, 7)                  # E/S lista en t=4, luego 3 ticks
+        self.assertEqual(p.fin, 7)
 
     def test_division_entre_cero_programada(self):
         p = PCB(1, 0, 10)
@@ -146,8 +144,6 @@ class TestRegistro(unittest.TestCase):
         self.assertEqual([f.pid for f in fotos][:5], [1, 1, 1, 2, 2])
 
     def test_el_tick_muestra_los_listos_en_el_orden_de_la_cola(self):
-        # Round Robin q=2: en t=2 P1 expira y va al final de la cola, que queda [3, 1];
-        # ordenados por pid saldría [1, 3].
         procesos = [PCB(1, 0, 4), PCB(2, 0, 3), PCB(3, 0, 2)]
         reloj, _ = corre(procesos, scheduler=SchedulerBasico(quantum=2))
         fotos = {f.tick: f for f in eventos(reloj, "TICK")}
@@ -169,3 +165,4 @@ class TestRegistro(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

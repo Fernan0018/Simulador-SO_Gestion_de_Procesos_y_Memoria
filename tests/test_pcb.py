@@ -15,7 +15,6 @@ def nuevo_pcb(**kw):
 
 
 def pcb_en(estado, log):
-    """Lleva un PCB nuevo hasta el estado pedido por un camino válido."""
     p = nuevo_pcb()
     caminos = {
         Estado.NUEVO: [],
@@ -51,9 +50,9 @@ class TestPCB(unittest.TestCase):
     def test_transicion_invalida_lanza_error_y_no_cambia(self):
         p = nuevo_pcb()
         with self.assertRaises(TransicionInvalida):
-            p.cambiar_estado(1, Estado.EJECUCION, self.log)   # NUEVO -> EJECUCION
+            p.cambiar_estado(1, Estado.EJECUCION, self.log)
         self.assertEqual(p.estado, Estado.NUEVO)
-        self.assertEqual(len(self.log.entries), 0)             # no se registra nada
+        self.assertEqual(len(self.log.entries), 0)
 
     def test_registra_cambio_estado_en_el_log(self):
         p = nuevo_pcb(pid=3)
@@ -107,8 +106,6 @@ class TestPCB(unittest.TestCase):
 
 
 class TestKill(unittest.TestCase):
-    """KILL puede llegar en cualquier estado que no sea NUEVO ni TERMINADO."""
-
     def setUp(self):
         self.log = TransactionLog(echo=False)
 

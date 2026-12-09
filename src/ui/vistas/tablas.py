@@ -1,4 +1,3 @@
-"""Tablas en vivo: mapa de frames y tabla de PCB."""
 from tkinter import ttk
 
 from ui import tema as t
@@ -9,8 +8,6 @@ def _guion(x):
 
 
 class _Tabla:
-    """Treeview con barra de desplazamiento que actualiza filas sin recrearlas."""
-
     def __init__(self, cuerpo, columnas, anchos, alto=8):
         self.tree = ttk.Treeview(cuerpo, columns=[c for c, _ in columnas], show="headings",
                                  height=alto, selectmode="browse")
@@ -26,7 +23,6 @@ class _Tabla:
         self._previas = {}
 
     def poner(self, filas):
-        """`filas`: lista de (iid, valores, tag). Solo toca las filas que cambiaron."""
         iids = [str(i) for i, _, _ in filas]
         if list(self._previas) != iids:
             self.tree.delete(*self.tree.get_children())
@@ -96,3 +92,4 @@ class TablaPCB:
                                      p["espera"],
                                      _guion(p["primera_ejecucion"]), fin), p["estado"]))
         self.tabla.poner(datos)
+

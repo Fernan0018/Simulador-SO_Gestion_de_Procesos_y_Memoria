@@ -1,10 +1,9 @@
-"""Barra superior: escenario, estado, tick y controles de ejecución."""
 import tkinter as tk
 from tkinter import ttk
 
 from ui import tema as t
 
-ESTADOS = {  # estado -> (texto, color)
+ESTADOS = {
     "LISTA": ("LISTA PARA INICIAR", t.TEXTO_SUAVE),
     "CORRIENDO": ("EN EJECUCIÓN", t.VERDE),
     "PAUSADA": ("PAUSADA", t.AMBAR),
@@ -47,7 +46,6 @@ class BarraSuperior(tk.Frame):
         self.lbl_estado = tk.Label(estado, text="", font=f.mono, bg=t.BARRA)
         self.lbl_estado.pack(side="left")
 
-        # Controles (de derecha a izquierda)
         der = tk.Frame(self, bg=t.BARRA)
         der.pack(side="right", padx=(8, 20))
         self.lbl_vel = tk.Label(der, text="", font=f.mono, fg=t.TEXTO, bg=t.BARRA, width=7)
@@ -87,3 +85,4 @@ class BarraSuperior(tk.Frame):
         self.btn_iniciar.configure(text="❚❚ Pausar" if corriendo else "▶ Iniciar",
                                    state="disabled" if finalizada else "normal")
         self.btn_paso.configure(state="disabled" if finalizada else "normal")
+

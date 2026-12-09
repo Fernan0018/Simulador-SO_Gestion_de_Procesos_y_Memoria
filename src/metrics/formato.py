@@ -1,6 +1,3 @@
-"""Texto de las métricas para consola y documentos."""
-
-
 def _v(x, ancho):
     return f"{'-' if x is None else x!s:>{ancho}}"
 
@@ -35,3 +32,4 @@ def formatear_globales(resumen: dict) -> str:
         f"Ticks LISTO/BLOQ./SUSP.    : {g['ticks_listo_total']} / {g['ticks_bloqueado_total']} / "
         f"{g['ticks_suspendido_total']} (suma de procesos)",
     ])
+

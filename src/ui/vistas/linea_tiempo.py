@@ -1,19 +1,12 @@
-"""Línea de tiempo: estado de cada proceso en cada tick, la CPU y las interrupciones.
-
-Se dibuja en un Canvas "virtual": solo se dibujan las columnas (ticks) y filas
-(procesos) que entran en pantalla. Así el costo de redibujar no crece con la
-cantidad de ticks ni de procesos. Por defecto sigue al último tick; si el
-usuario se desplaza hacia atrás, se queda donde lo dejó hasta que vuelva al final.
-"""
 import tkinter as tk
 from tkinter import ttk
 
 from ui import tema as t
 
-CELDA = 30          # ancho de una columna (tick)
-ALTO = 22           # alto de una fila (proceso)
+CELDA = 30
+ALTO = 22
 SEP = 3
-IZQ = 56            # columna de nombres
+IZQ = 56
 ALTO_CAB = 16
 ALTO_INT = 36
 MAX_INT_VISIBLES = 3
@@ -23,7 +16,7 @@ class LineaTiempo:
     def __init__(self, padre, f: t.Fuentes):
         self.f = f
         self.marco, c, det = t.panel(padre, f, "Línea de tiempo")
-        leyenda = tk.Frame(det.master, bg=t.PANEL)     # en la cabecera del panel
+        leyenda = tk.Frame(det.master, bg=t.PANEL)
         det.destroy()
         leyenda.pack(side="right")
         for est, nombre in (("EJECUCION", "Ejecución"), ("LISTO", "Listo"),
@@ -56,7 +49,7 @@ class LineaTiempo:
         self.canvas.bind("<Configure>", lambda e: self.mostrar(self.lt))
         self.canvas.bind("<Motion>", self._al_mover)
         self.canvas.bind("<Leave>", lambda e: self._info_por_defecto())
-        for boton, dy in (("Button-4", -1), ("Button-5", 1)):          # rueda en Linux
+        for boton, dy in (("Button-4", -1), ("Button-5", 1)):
             self.canvas.bind(f"<{boton}>", lambda e, d=dy: self._rueda(d, e))
             self.canvas.bind(f"<Shift-{boton}>", lambda e, d=dy: self._rueda(d, e, horizontal=True))
         self.canvas.bind("<MouseWheel>", lambda e: self._rueda(-1 if e.delta > 0 else 1, e))
@@ -64,7 +57,6 @@ class LineaTiempo:
                          lambda e: self._rueda(-1 if e.delta > 0 else 1, e, horizontal=True))
         self._info_por_defecto()
 
-    # --- geometría ------------------------------------------------------------------
 
     @property
     def _y_cpu(self):
@@ -90,7 +82,6 @@ class LineaTiempo:
         np, visf = len(self.lt["pids"]), self._filas_visibles()
         self.fila0 = max(0, min(self.fila0, np - visf))
 
-    # --- desplazamiento ---------------------------------------------------------------
 
     def _mover(self, args, total, visibles, actual):
         if args[0] == "moveto":
@@ -116,7 +107,6 @@ class LineaTiempo:
         else:
             self._vscroll("scroll", direccion, "units")
 
-    # --- datos ------------------------------------------------------------------------
 
     def mostrar(self, lt: dict):
         self.lt = lt
@@ -148,7 +138,6 @@ class LineaTiempo:
             text=f"t={tick} · CPU: {'P' + str(cpu) if cpu is not None else 'libre'} · "
                  f"interrupciones: {', '.join(partes) or 'ninguna'}{extra}", fg=t.AMBAR)
 
-    # --- dibujo -----------------------------------------------------------------------
 
     def _redibujar(self):
         cv = self.canvas
@@ -161,7 +150,6 @@ class LineaTiempo:
         fm = fc = self.f.mono_chica
         fmini = self.f.mini
 
-        # nombres fijos
         cv.create_text(4, self._y_cpu + ALTO / 2, text="CPU", anchor="w", font=self.f.mono_negrita,
                        fill=t.TEXTO)
         cv.create_text(4, self._y_int + 10, text="INT", anchor="w", font=self.f.etiqueta,
@@ -177,7 +165,6 @@ class LineaTiempo:
             ultimo = idx == n - 1
             cv.create_text(x + CELDA / 2, ALTO_CAB / 2, text=str(tick), font=fm,
                            fill=t.BLANCO if ultimo else t.TEXTO_TENUE)
-            # CPU
             cpu = lt["cpu"][idx]
             y = self._y_cpu
             cv.create_rectangle(x, y, x + CELDA, y + ALTO, fill="#1C1416", outline="")
@@ -185,9 +172,8 @@ class LineaTiempo:
                 cv.create_line(x, y + ALTO - 1, x + CELDA, y + ALTO - 1, fill=t.ACENTO, width=2)
             cv.create_text(x + CELDA / 2, y + ALTO / 2, text=f"P{cpu}" if cpu is not None else "—",
                            font=fc, fill=t.TEXTO if cpu is not None else t.TEXTO_APAGADO)
-            if tick in lt.get("expropiaciones", {}):     # SRTF: aquí se expropió la CPU
+            if tick in lt.get("expropiaciones", {}):
                 cv.create_polygon(x, y, x + 8, y, x, y + 8, fill=t.ACENTO_CLARO, outline="")
-            # interrupciones
             ints = lt["interrupciones"].get(tick, [])
             y = self._y_int
             cv.create_line(x, y, x + CELDA, y, fill="#C9973A" if ints else t.LINEA)
@@ -198,7 +184,6 @@ class LineaTiempo:
             for k, tx in enumerate(lineas):
                 cv.create_text(x + CELDA / 2, y + 7 + k * 10, text=tx, font=fmini, fill=t.AMBAR)
 
-        # procesos (solo las filas visibles)
         pids = lt["pids"][self.fila0:self.fila0 + visf]
         for r, pid in enumerate(pids):
             y = self._y_procesos + r * (ALTO + SEP)
@@ -220,7 +205,7 @@ class LineaTiempo:
                 cv.create_text(x + CELDA / 2, y + ALTO / 2, text=t.LETRA_ESTADO[est], font=fc,
                                fill=texto)
 
-        # barras de desplazamiento
         self.hbar.set(*(self.col0 / n, min(1.0, (self.col0 + vis) / n)) if n > vis else (0, 1))
         np = len(lt["pids"])
         self.vbar.set(*(self.fila0 / np, min(1.0, (self.fila0 + visf) / np)) if np > visf else (0, 1))
+

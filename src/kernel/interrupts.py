@@ -4,15 +4,15 @@ from dataclasses import dataclass, field
 from enum import IntEnum
 
 
-class IntType(IntEnum):          # número menor = mayor prioridad (a acordar)
-    DIV_ZERO = 1                 # excepción: división entre cero
-    PAGE_FAULT = 2               # excepción: fallo de página
-    IO_COMPLETE = 3              # fin de E/S (incluye carga de página desde disco)
-    IO_REQUEST = 4               # el proceso solicita E/S
-    PROCESS_END = 5              # el proceso terminó su ráfaga
-    TIMER = 6                    # fin de quantum (Round Robin)
-    PROCESS_ARRIVAL = 7          # llega un proceso nuevo al sistema
-    SIGNAL = 8                   # señal externa (KILL, STOP, CONT)
+class IntType(IntEnum):
+    DIV_ZERO = 1
+    PAGE_FAULT = 2
+    IO_COMPLETE = 3
+    IO_REQUEST = 4
+    PROCESS_END = 5
+    TIMER = 6
+    PROCESS_ARRIVAL = 7
+    SIGNAL = 8
 
 
 NOMBRES = {
@@ -61,8 +61,6 @@ class InterruptController:
             handler(tick, **irq.payload)
 
     def descartar(self, tick, pid, tipos):
-        """Quita de la cola las interrupciones pendientes de `pid` de esos tipos
-        (p. ej. al hacer KILL). Devuelve cuántas descartó."""
         quedan = [i for i in self.queue
                   if not (i.payload.get("pid") == pid and i.kind in tipos)]
         quitadas = [i for i in self.queue
@@ -75,3 +73,4 @@ class InterruptController:
                              f"{NOMBRES[irq.kind]} ({irq.kind.name}) de P{pid} descartada",
                              evento="INT_DESCARTADA", tipo=irq.kind.name, pid=pid)
         return len(quitadas)
+

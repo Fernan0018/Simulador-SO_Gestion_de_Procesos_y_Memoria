@@ -1,4 +1,3 @@
-"""Tarjetas de métricas (sección 9 de docs/arquitectura.md) y cambios de contexto."""
 import tkinter as tk
 
 from ui import tema as t
@@ -46,7 +45,7 @@ class PanelMetricas:
         if ultimo_cambio is not None:
             d = ultimo_cambio.datos
             sub = f"P{d.get('saliente')} → P{d.get('entrante', ultimo_cambio.pid)} · t={ultimo_cambio.tick}"
-        if expropiaciones is not None:      # SRTF: cuántos cambios fueron expropiaciones
+        if expropiaciones is not None:
             sub = f"{expropiaciones} exprop. · " + (sub if ultimo_cambio is not None else "—")
         self._poner("cambios", str(g["cambios_contexto"]), sub)
         self._poner("fallos", str(g["fallos_pagina"]), f"{g['reemplazos']} reempl. · {reemplazo}")
@@ -58,3 +57,4 @@ class PanelMetricas:
         self._poner("respuesta", _num(g["respuesta_promedio"]), "1ª CPU − llegada")
         self._poner("terminados", f"{g['completados']} / {g['procesos']}",
                     f"KILL {g['terminados_por_kill']} · ERR {g['terminados_por_error']}")
+

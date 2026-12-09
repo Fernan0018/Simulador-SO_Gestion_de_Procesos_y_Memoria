@@ -8,3 +8,4 @@ __all__ = [
     "formatear_tabla_procesos",
     "formatear_globales",
 ]
+

@@ -1,19 +1,3 @@
-"""Gestor de memoria paginada con mapa de frames y reemplazo FIFO / LRU.
-
-Bloqueo de páginas en tránsito (lock bit): la página que se asigna en un fallo
-queda protegida (frente a los demás procesos) hasta que su dueño la usa por
-primera vez. Así no se la puede
-reemplazar mientras se carga o mientras el proceso espera en la cola de listos
-para usarla; sin esto, con pocos frames y varios procesos, cada uno le quitaba
-la página al anterior antes de que la usara y la simulación no terminaba nunca
-(thrashing sin salida). Si todos los frames de usuario están protegidos, el
-proceso que falla espera (bloqueado el tiempo de una carga) y vuelve a intentar.
-La protección no cuenta si el dueño está SUSPENDIDO (un STOP sin CONT no debe
-retener frames para siempre) ni si el dueño lleva más de `plazo_bloqueo()` ticks
-sin usarla: así un proceso largo que SJF/SRTF nunca elige no bloquea a los demás
-(inversión de prioridad). El plazo alcanza de sobra para que, en el régimen de
-thrashing, cada dueño use su página antes de que venza.
-"""
 from typing import Optional
 
 from kernel.interrupts import IntType
@@ -21,8 +5,6 @@ from memory.reemplazo import PoliticaReemplazo
 
 
 class Memoria:
-    """Administra frames físicos, tablas de páginas y fallos de página."""
-
     def __init__(
         self,
         log,
@@ -48,22 +30,18 @@ class Memoria:
         self.algoritmo = algoritmo.strip().upper()
         self.costo_carga = max(1, costo_carga)
 
-        # Frame físico i -> None (libre) o tuple (pid, pagina)
         self._frames: list[Optional[tuple[int, int]]] = [None] * num_frames
         self._politica = PoliticaReemplazo(self.algoritmo)
         self.fallos_pagina = 0
-        # frame -> (pid, tick): páginas asignadas en un fallo que su dueño aún no usó.
         self._bloqueados: dict[int, tuple[int, int]] = {}
 
     def _buscar_frame_libre(self) -> Optional[int]:
-        """Retorna el índice del primer frame de usuario disponible, o None si está llena."""
         for i in range(self.frames_so, self.num_frames):
             if self._frames[i] is None:
                 return i
         return None
 
     def _sincronizar_tabla_pcb(self, pid: int, pagina: int, frame: Optional[int]) -> None:
-        """Actualiza tabla_paginas en el PCB si el proceso existe en self.procesos."""
         pcb = self.procesos.get(pid)
         if pcb is None:
             return
@@ -75,23 +53,18 @@ class Memoria:
             pcb.tabla_paginas[pagina] = frame
 
     def acceder(self, tick: int, pid: int, pagina: int) -> bool:
-        """Consulta si (pid, pagina) está en RAM. Si no, asigna/reemplaza y levanta PAGE_FAULT."""
-        # 1. Verificar hit en RAM
         for frame_idx in range(self.frames_so, self.num_frames):
             if self._frames[frame_idx] == (pid, pagina):
                 self._politica.registrar_acceso(frame_idx)
-                self._bloqueados.pop(frame_idx, None)     # ya la usó: se puede reemplazar
+                self._bloqueados.pop(frame_idx, None)
                 return True
 
-        # 2. Fallo de página (Page Fault)
         self.fallos_pagina += 1
         frame_destino = self._buscar_frame_libre()
 
-        # 3. Si no hay frames libres, seleccionar víctima con FIFO / LRU
         if frame_destino is None:
             frame_destino = self._politica.elegir_victima(excluir=self._frames_protegidos(pid, tick))
             if frame_destino is None:
-                # Todos los frames tienen páginas en tránsito: espera y reintenta.
                 self.log.log(
                     tick,
                     "MEMORIA",
@@ -121,7 +94,6 @@ class Memoria:
                     algoritmo=self.algoritmo,
                 )
 
-        # 4. Asignar frame y actualizar estructuras
         self._frames[frame_destino] = (pid, pagina)
         self._bloqueados[frame_destino] = (pid, tick)
         self._politica.registrar_carga(frame_destino)
@@ -137,12 +109,10 @@ class Memoria:
             pagina=pagina,
         )
 
-        # 5. Levantar interrupción PAGE_FAULT con la firma exacta del contrato
         self.ic.raise_int(tick, IntType.PAGE_FAULT, pid=pid, pagina=pagina)
         return False
 
     def liberar(self, tick: int, pid: int) -> None:
-        """Libera todos los frames pertenecientes a pid (idempotente)."""
         pcb = self.procesos.get(pid)
         if pcb is not None and isinstance(pcb.tabla_paginas, dict):
             pcb.tabla_paginas.clear()
@@ -165,11 +135,9 @@ class Memoria:
                 )
 
     def plazo_bloqueo(self) -> int:
-        """Ticks que una página recién cargada queda protegida como máximo."""
         return self.costo_carga + 2 * len(self.procesos) + 2
 
     def _frames_protegidos(self, solicitante: int, tick: int) -> set:
-        """Frames con páginas en tránsito de *otros* procesos que todavía pueden usarlas."""
         protegidos = set()
         plazo = self.plazo_bloqueo()
         for frame, (pid, desde) in self._bloqueados.items():
@@ -182,7 +150,6 @@ class Memoria:
         return protegidos
 
     def mapa_frames(self) -> list[dict]:
-        """Devuelve la representación tabular de todos los frames físicos."""
         filas = []
         for i in range(self.num_frames):
             inicio = i * self.tamano_frame

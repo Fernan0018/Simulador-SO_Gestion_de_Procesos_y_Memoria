@@ -1,13 +1,3 @@
-"""Matriz de combinaciones (sección 11 de docs/arquitectura.md).
-
-Para cada escenario corre todas las combinaciones de
-algoritmo x quantum x memoria (N frames) x reemplazo y escribe una tabla con
-lo que cambia en tiempos, fallos de página y cambios de contexto.
-
-La rejilla por defecto es: FCFS, SJF, SRTF (SJF expropiativo) y RR con quantum
-2 y 4; la N del propio escenario; FIFO y LRU. Un escenario puede traer su propia rejilla en la clave
-"matriz" de su JSON.
-"""
 from typing import Dict, List, Tuple
 
 from metrics import formatear_linea_tiempo
@@ -31,7 +21,7 @@ def combinaciones(escenario: Escenario) -> List[Configuracion]:
     for alg in algoritmos:
         if alg == "RR":
             variantes += [("RR", q, False) for q in quantums]
-        elif alg == "SRTF":                     # SJF expropiativo
+        elif alg == "SRTF":
             variantes.append(("SJF", None, True))
         else:
             variantes.append((alg, None, False))
@@ -42,8 +32,6 @@ def combinaciones(escenario: Escenario) -> List[Configuracion]:
 def ejecutar_matriz(escenario: Escenario) -> List[Resultado]:
     return [ejecutar_escenario(escenario, configuracion=c) for c in combinaciones(escenario)]
 
-
-# --- texto fijo: qué cambia con cada parámetro ------------------------------------
 
 EXPLICACION = """\
 ## 2. Qué cambia con cada parámetro
@@ -59,8 +47,6 @@ EXPLICACION = """\
 Cada fallo de página cuesta lo mismo para todos los algoritmos (`costo_carga` = 2 ticks, un tick de CPU perdido), pero el algoritmo decide quién usa la CPU mientras el proceso espera su página.
 """
 
-
-# --- helpers de formato -----------------------------------------------------------
 
 def _fmt(x, nd=2):
     return "-" if x is None else (f"{x:.{nd}f}" if isinstance(x, float) else str(x))
@@ -87,7 +73,6 @@ def _etiqueta_variante(c: Configuracion) -> str:
 
 
 def _observaciones(resultados: List[Resultado]) -> List[str]:
-    """Frases calculadas a partir de los resultados (siempre coinciden con la tabla)."""
     obs: List[str] = []
     g = lambda r: r.metricas["globales"]
     malos = [r for r in resultados if r.razon != "TERMINADO"]
@@ -99,7 +84,6 @@ def _observaciones(resultados: List[Resultado]) -> List[str]:
     grupo = [r for r in resultados if r.configuracion.frames == frames_ref
              and r.configuracion.reemplazo == rep_ref]
 
-    # Planificación
     if len(grupo) > 1:
         mejor = min(grupo, key=lambda r: g(r)["espera_promedio"])
         peor = max(grupo, key=lambda r: g(r)["espera_promedio"])
@@ -119,7 +103,6 @@ def _observaciones(resultados: List[Resultado]) -> List[str]:
         if len(set(tt.values())) > 1:
             obs.append("**Tiempo total**: " + ", ".join(f"{k} = {v}" for k, v in tt.items()) + ".")
 
-    # Memoria
     tamanos = sorted({r.configuracion.frames for r in resultados}, reverse=True)
     if len(tamanos) > 1:
         v0 = resultados[0].configuracion
@@ -131,7 +114,6 @@ def _observaciones(resultados: List[Resultado]) -> List[str]:
                                f"{g(r)['reemplazos']} reemplazos, tiempo total {g(r)['tiempo_total']}"
                                for r in base) + ".")
 
-    # Quantum sin efecto: RR que nunca expulsó a nadie
     sin_timer = {}
     for r in resultados:
         c = r.configuracion
@@ -149,7 +131,6 @@ def _observaciones(resultados: List[Resultado]) -> List[str]:
                    "procesos se bloquearon o terminaron antes de agotar el quantum"
                    + (", por eso coincide con FCFS." if igual else "."))
 
-    # Reemplazo
     difs = []
     por_clave: Dict[tuple, Dict[str, Resultado]] = {}
     for r in resultados:
@@ -235,3 +216,4 @@ def generar_markdown(escenarios: List[Escenario]) -> str:
         out += [f"- {o}" for o in _observaciones(resultados)]
         out.append("")
     return "\n".join(out)
+

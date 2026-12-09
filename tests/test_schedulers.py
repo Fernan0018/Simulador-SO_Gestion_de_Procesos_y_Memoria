@@ -63,7 +63,7 @@ class TestSchedulerFCFS(unittest.TestCase):
         self.assertEqual([p.pid for p in self.sched.listos()], [1, 2, 3])
         self.assertEqual([p.pid for p in self.sched.listos()], [1, 2, 3])
         self.assertIs(self.sched.siguiente(tick=0), p1)
-        self.assertIs(p1.estado, Estado.LISTO)  # el scheduler no cambia estados
+        self.assertIs(p1.estado, Estado.LISTO)
         self.assertIs(self.sched.siguiente(tick=5), p2)
         self.assertIs(self.sched.siguiente(tick=6), p3)
         self.assertIsNone(self.sched.siguiente(tick=9))
@@ -74,11 +74,10 @@ class TestSchedulerFCFS(unittest.TestCase):
         self.sched.agregar(p2)
         self.sched.quitar(1)
         self.assertEqual([p.pid for p in self.sched.listos()], [2])
-        self.sched.quitar(99)  # inexistente no falla
+        self.sched.quitar(99)
         self.assertEqual([p.pid for p in self.sched.listos()], [2])
 
     def test_fcfs_no_expropiativo_en_simulacion_y_registra_log(self):
-        # P1 llega en 0 con ráfaga 5; P2 llega en 1 con ráfaga 2 (no expropia)
         p1 = PCB(1, llegada=0, rafaga_cpu=5)
         p2 = PCB(2, llegada=1, rafaga_cpu=2)
         reloj = construir([p1, p2], scheduler=SchedulerFCFS(), echo=False)
@@ -118,20 +117,16 @@ class TestSchedulerSJF(unittest.TestCase):
             self.sched.agregar(p, tick=0)
 
         self.assertIsNone(self.sched.quantum)
-        # listos() devuelve orden de selección sin modificar la cola
         self.assertEqual([p.pid for p in self.sched.listos()], [4, 2, 3, 1])
         self.assertEqual([p.pid for p in self.sched.listos()], [4, 2, 3, 1])
 
-        self.assertIs(self.sched.siguiente(tick=0), p4)  # ráfaga 2
-        self.assertIs(self.sched.siguiente(tick=2), p2)  # ráfaga 3 (entró antes que P3)
-        self.assertIs(self.sched.siguiente(tick=5), p3)  # ráfaga 3
-        self.assertIs(self.sched.siguiente(tick=8), p1)  # ráfaga 6
+        self.assertIs(self.sched.siguiente(tick=0), p4)
+        self.assertIs(self.sched.siguiente(tick=2), p2)
+        self.assertIs(self.sched.siguiente(tick=5), p3)
+        self.assertIs(self.sched.siguiente(tick=8), p1)
         self.assertIsNone(self.sched.siguiente(tick=14))
 
     def test_sjf_no_expropiativo_en_simulacion(self):
-        # P1 llega en 0 (ráfaga 6) y toma la CPU.
-        # En t=1 llegan P2 (ráfaga 4) y P3 (ráfaga 2): no expropian a P1.
-        # Al terminar P1 en t=6, SJF elige P3 (2) antes que P2 (4).
         p1 = PCB(1, llegada=0, rafaga_cpu=6)
         p2 = PCB(2, llegada=1, rafaga_cpu=4)
         p3 = PCB(3, llegada=1, rafaga_cpu=2)
@@ -148,9 +143,6 @@ class TestSchedulerSJF(unittest.TestCase):
         self.assertTrue(all(e.datos["algoritmo"] == "SJF" for e in seleccionados))
 
     def test_sjf_usa_rafaga_restante_tras_bloqueo_es(self):
-        # P1 (ráfaga 5) corre 3 ticks y pide E/S de 2 ticks -> vuelve en t=5 con restante=2.
-        # P2 llega en t=1 (ráfaga 4) -> corre de t=3 a t=7 (no expropiativo).
-        # P3 llega en t=4 (ráfaga 3) -> en t=7 compiten P1 (restante=2) y P3 (restante=3) -> gana P1.
         p1 = PCB(1, llegada=0, rafaga_cpu=5, eventos_es=[(3, 2)])
         p2 = PCB(2, llegada=1, rafaga_cpu=4)
         p3 = PCB(3, llegada=4, rafaga_cpu=3)
@@ -158,8 +150,8 @@ class TestSchedulerSJF(unittest.TestCase):
         self.assertEqual(reloj.ejecutar(), "TERMINADO")
 
         self.assertEqual(p2.fin, 7)
-        self.assertEqual(p1.fin, 9)   # P1 (restante=2) corre de 7 a 9
-        self.assertEqual(p3.fin, 12)  # P3 (restante=3) corre de 9 a 12
+        self.assertEqual(p1.fin, 9)
+        self.assertEqual(p3.fin, 12)
 
     def test_sjf_expropiativo_false_por_defecto_y_no_expropia(self):
         self.assertFalse(self.sched.expropiativo)
@@ -173,7 +165,6 @@ class TestSchedulerSJF(unittest.TestCase):
         reloj = construir([p1, p2, p3, p4], scheduler=SchedulerSJF(expropiativo=False), echo=False)
         self.assertEqual(reloj.ejecutar(), "TERMINADO")
 
-        # En no expropiativo, P1 corre de 0 a 7 completo; luego P3(7-8), P2(8-12), P4(12-16).
         self.assertEqual((p1.primera_ejecucion, p1.fin), (0, 7))
         self.assertEqual((p3.primera_ejecucion, p3.fin), (7, 8))
         self.assertEqual((p2.primera_ejecucion, p2.fin), (8, 12))
@@ -184,21 +175,15 @@ class TestSchedulerSJF(unittest.TestCase):
     def test_srtf_debe_expropiar_unitario_y_empate(self):
         sched = SchedulerSJF(log=self.log, expropiativo=True)
         en_cpu = pcb_listo(1, rafaga=4, llegada=0, log=self.log)
-        # Cola vacía: no expropia
         self.assertFalse(sched.debe_expropiar(en_cpu))
-        # Empate (4 == 4): NO debe expropiar
         p2 = pcb_listo(2, rafaga=4, llegada=1, log=self.log)
         sched.agregar(p2, tick=1)
         self.assertFalse(sched.debe_expropiar(en_cpu))
-        # Estrictamente menor (3 < 4): SÍ debe expropiar
         p3 = pcb_listo(3, rafaga=3, llegada=2, log=self.log)
         sched.agregar(p3, tick=2)
         self.assertTrue(sched.debe_expropiar(en_cpu))
 
     def test_srtf_caso_clasico_orden_metricas_y_log(self):
-        # Caso clásico SRTF:
-        # P1(llegada=0, ráfaga=7), P2(2, 4), P3(4, 1), P4(5, 4)
-        # Orden esperado: P1(0-2), P2(2-4), P3(4-5), P2(5-7), P4(7-11), P1(11-16)
         p1 = PCB(1, llegada=0, rafaga_cpu=7)
         p2 = PCB(2, llegada=2, rafaga_cpu=4)
         p3 = PCB(3, llegada=4, rafaga_cpu=1)
@@ -216,7 +201,6 @@ class TestSchedulerSJF(unittest.TestCase):
         self.assertEqual((p3.primera_ejecucion, p3.fin, p3.espera), (4, 5, 0))
         self.assertEqual((p4.primera_ejecucion, p4.fin, p4.espera), (7, 11, 2))
 
-        # 5 cambios de contexto: P1->P2(2), P2->P3(4), P3->P2(5), P2->P4(7), P4->P1(11)
         self.assertEqual(reloj.s.dispatcher.cambios_contexto, 5)
         cambios = eventos(reloj.s.log, "CAMBIO_CONTEXTO", componente="DISPATCH")
         self.assertEqual(
@@ -229,8 +213,6 @@ class TestSchedulerSJF(unittest.TestCase):
         self.assertTrue(all(e.datos["expropiativo"] is True for e in expropiaciones))
 
     def test_srtf_empate_no_expropia_en_simulacion(self):
-        # P1 llega en 0 con ráfaga 6 -> en t=2 le quedan 4 ticks.
-        # P2 llega en 2 con ráfaga 4 -> empate (4 == 4), NO debe expropiar a P1.
         p1 = PCB(1, llegada=0, rafaga_cpu=6)
         p2 = PCB(2, llegada=2, rafaga_cpu=4)
         reloj = construir([p1, p2], scheduler=SchedulerSJF(expropiativo=True), echo=False)
@@ -242,9 +224,6 @@ class TestSchedulerSJF(unittest.TestCase):
         self.assertEqual(eventos(reloj.s.log, "SCHED_EXPROPIACION", componente="SCHED"), [])
 
     def test_srtf_expropia_al_desbloquearse_tras_es(self):
-        # P1 (ráfaga 4) corre 2 ticks [0,2) y pide E/S de 2 ticks -> vuelve en t=4 con restante=2.
-        # P2 llega en t=2 con ráfaga 5 -> corre [2,4), en t=4 le quedan 3 ticks.
-        # Al volver P1 (restante=2 < 3), P1 expropia a P2 en t=4, termina en t=6, y P2 sigue [6,9).
         p1 = PCB(1, llegada=0, rafaga_cpu=4, eventos_es=[(2, 2)])
         p2 = PCB(2, llegada=2, rafaga_cpu=5)
         reloj = construir([p1, p2], scheduler=SchedulerSJF(expropiativo=True), echo=False)
@@ -264,7 +243,6 @@ class TestSchedulerSJF(unittest.TestCase):
         self.assertEqual(reloj.ejecutar(), "TERMINADO")
         self.assertEqual((p2.fin, p1.fin), (6, 11))
 
-        # También funciona sin pasar scheduler explícito
         p3 = PCB(1, llegada=0, rafaga_cpu=7)
         p4 = PCB(2, llegada=2, rafaga_cpu=4)
         reloj2 = construir([p3, p4], expropiativo=True, echo=False)
@@ -285,12 +263,6 @@ class TestSchedulerSJF(unittest.TestCase):
                 self.assertEqual([p1.prioridad, p2.prioridad, p3.prioridad], [0, 1, 2])
 
     def test_sjf_no_expropiativo_desempata_por_prioridad_de_cola_listos_tras_es(self):
-        # P1 (llegada=0, ráfaga=5) entra primero a listos (prioridad=0), corre 3 ticks [0,3)
-        # y pide E/S de 2 ticks -> vuelve a listos en t=5 con rafaga_restante=2.
-        # P2 (llegada=1, ráfaga=4) entra en t=1 (prioridad=1) y corre [3,7).
-        # P3 (llegada=4, ráfaga=2) entra en t=4 (prioridad=2) ANTES de que P1 vuelva de E/S en t=5 (prioridad=3).
-        # En t=7 empatan P3 (restante=2, prioridad=2) y P1 (restante=2, prioridad=3):
-        # debe ganar P3 (menor prioridad numérica: 2 < 3) aunque P1 tenga menor llegada (0 < 4).
         p1 = PCB(1, llegada=0, rafaga_cpu=5, eventos_es=[(3, 2)])
         p2 = PCB(2, llegada=1, rafaga_cpu=4)
         p3 = PCB(3, llegada=4, rafaga_cpu=2)
@@ -299,8 +271,8 @@ class TestSchedulerSJF(unittest.TestCase):
 
         self.assertEqual((p2.prioridad, p3.prioridad, p1.prioridad), (1, 2, 3))
         self.assertEqual(p2.fin, 7)
-        self.assertEqual((p3.primera_ejecucion, p3.fin), (7, 9))   # P3 gana el desempate por prioridad (2 < 3)
-        self.assertEqual(p1.fin, 11)                               # P1 corre de 9 a 11
+        self.assertEqual((p3.primera_ejecucion, p3.fin), (7, 9))
+        self.assertEqual(p1.fin, 11)
 
         seleccionados = eventos(reloj.s.log, "SCHED_SELECCION", componente="SCHED")
         self.assertEqual([e.pid for e in seleccionados], [1, 2, 3, 1])
@@ -337,7 +309,6 @@ class TestSchedulerRR(unittest.TestCase):
         reloj = construir([p1, p2], scheduler=SchedulerRR(quantum=1), echo=False)
         self.assertEqual(reloj.ejecutar(), "TERMINADO")
 
-        # Ticks: t=0 P1, t=1 P2, t=2 P1, t=3 P2(fin=4), t=4 P1(fin=5)
         self.assertEqual((p1.fin, p2.fin), (5, 4))
         self.assertEqual(reloj.s.dispatcher.cambios_contexto, 4)
 
@@ -354,3 +325,4 @@ class TestSchedulerRR(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

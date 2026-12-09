@@ -51,8 +51,6 @@ class TestConfiguracion(unittest.TestCase):
 
 
 class TestExpropiativo(unittest.TestCase):
-    """SJF expropiativo (SRTF) como parte de la configuración."""
-
     def test_solo_aplica_a_sjf(self):
         self.assertTrue(Configuracion(algoritmo="SJF", expropiativo=True).expropiativo)
         self.assertFalse(Configuracion(algoritmo="RR", expropiativo=True).expropiativo)
@@ -272,7 +270,8 @@ class TestSimularConsola(unittest.TestCase):
         return next(l for l in salida.getvalue().splitlines() if l.startswith("Configuración"))
 
     def test_srtf_desde_la_consola(self):
-        self.assertIn("SRTF", self.correr())                       # lo trae el escenario
+        self.assertIn("SRTF", self.correr())
         self.assertIn("SJF |", self.correr("--no-expropiativo"))
         self.assertIn("RR q=2", self.correr("--algoritmo", "RR"))
         self.assertIn("SRTF", self.correr("--algoritmo", "srtf"))
+

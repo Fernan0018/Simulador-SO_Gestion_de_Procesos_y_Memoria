@@ -1,4 +1,3 @@
-"""Planificador FCFS (First Come First Served), no expropiativo."""
 from collections import deque
 from typing import Deque, List, Optional
 
@@ -7,8 +6,6 @@ from processes.schedulers.base import Scheduler
 
 
 class SchedulerFCFS(Scheduler):
-    """Cola FIFO estricta según el orden de llegada a la cola de listos."""
-
     nombre = "FCFS"
 
     def __init__(self, log=None):
@@ -48,3 +45,4 @@ class SchedulerFCFS(Scheduler):
 
     def listos(self) -> List[PCB]:
         return list(self.cola)
+

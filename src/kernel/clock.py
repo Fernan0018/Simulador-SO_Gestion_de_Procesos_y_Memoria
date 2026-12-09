@@ -1,22 +1,3 @@
-"""Reloj de la simulación.
-
-El reloj es el dueño del tiempo y el que levanta las interrupciones del sistema:
-PROCESS_ARRIVAL, IO_REQUEST, IO_COMPLETE (incluye la carga de páginas),
-PROCESS_END y TIMER. Las que vienen de afuera (SIGNAL, DIV_ZERO) las programa
-el escenario con `programar()`. PAGE_FAULT la levanta la memoria en `acceder()`.
-
-Modelo de tiempo: `avanzar()` procesa el instante `t` y deja la CPU trabajando
-durante [t, t+1). Los eventos que resultan de ese trabajo (fin de ráfaga,
-pedido de E/S, fin de quantum, fallo de página) quedan con tiempo t+1 y se
-atienden al inicio del siguiente avance. Por eso el `fin` de un proceso que
-llegó en 0 y tiene ráfaga 3 es 3.
-
-Orden dentro de un avance:
-  1. llegadas del instante       4. dispatch_all (atiende todo por prioridad)
-  2. señales programadas         5. si la CPU está libre: scheduler + dispatcher
-  3. cuenta regresiva de E/S     6. foto del tick (evento TICK) y tiempo de espera
-                                 7. la CPU trabaja un tick
-"""
 from collections import defaultdict
 from typing import Dict, List, Tuple
 
@@ -30,15 +11,12 @@ class Reloj:
         self.s = sistema
         self.tick = 0
         self.externos: Dict[int, List[Tuple[IntType, dict]]] = defaultdict(list)
-        self._anunciados = set()        # pids cuya llegada ya se levantó
+        self._anunciados = set()
 
-    # --- escenario ---------------------------------------------------------
 
     def programar(self, tick: int, tipo: IntType, **payload) -> None:
-        """Agenda una interrupción externa (p. ej. SIGNAL o DIV_ZERO) para un instante."""
         self.externos[tick].append((tipo, payload))
 
-    # --- estado de la simulación -------------------------------------------
 
     @property
     def terminado(self) -> bool:
@@ -46,7 +24,6 @@ class Reloj:
 
     @property
     def estancado(self) -> bool:
-        """Nada puede volver a cambiar (p. ej. solo quedan procesos SUSPENDIDOS)."""
         s = self.s
         hay_futuro = any(p.estado is Estado.NUEVO for p in s.procesos.values()) or \
             any(t >= self.tick and evs for t, evs in self.externos.items())
@@ -55,7 +32,6 @@ class Reloj:
         return not (hay_futuro or hay_actividad)
 
     def ejecutar(self, max_ticks: int = 10_000) -> str:
-        """Avanza hasta que todo termine. Devuelve TERMINADO, ESTANCADO o LIMITE."""
         while self.tick < max_ticks:
             if self.terminado:
                 return "TERMINADO"
@@ -64,7 +40,6 @@ class Reloj:
             self.avanzar()
         return "LIMITE"
 
-    # --- un tick -----------------------------------------------------------
 
     def avanzar(self) -> None:
         t = self.tick
@@ -93,7 +68,6 @@ class Reloj:
             self.s.ic.raise_int(t, tipo, **payload)
 
     def _avanzar_esperas(self, t):
-        """Cuenta regresiva de las E/S y cargas de página en curso."""
         for pid in list(self.s.esperas):
             self.s.esperas[pid] -= 1
             if self.s.esperas[pid] <= 0:
@@ -102,7 +76,7 @@ class Reloj:
 
     def _foto_del_tick(self, t):
         s = self.s
-        listos = [p.pid for p in s.scheduler.listos()]      # en el orden de la cola
+        listos = [p.pid for p in s.scheduler.listos()]
         bloqueados = [p.pid for p in s.procesos_en(Estado.BLOQUEADO)]
         suspendidos = [p.pid for p in s.procesos_en(Estado.SUSPENDIDO)]
         cpu = s.cpu.pid if s.cpu else None
@@ -117,14 +91,13 @@ class Reloj:
             pcb.espera += 1
 
     def _trabajar_cpu(self, t):
-        """La CPU ejecuta un tick del proceso actual y levanta lo que resulte."""
         s = self.s
         pcb = s.cpu
         if pcb is None:
             return
-        ahora = t + 1                   # instante en que terminan los efectos
+        ahora = t + 1
         if not s.memoria.acceder(ahora, pcb.pid, s.pagina_de(pcb)):
-            return                      # fallo de página: la memoria levantó PAGE_FAULT
+            return
         pcb.rafaga_restante -= 1
         ctx = getattr(s.dispatcher, "contexto_activo", None)
         if ctx is not None and ctx.pid == pcb.pid:
@@ -134,7 +107,6 @@ class Reloj:
         if s.quantum_restante is not None:
             s.quantum_restante -= 1
         if pcb.error_en is not None and s.consumido(pcb) == pcb.error_en:
-            # Instrucción inválida del escenario: gana sobre fin de ráfaga, E/S y quantum.
             s.ic.raise_int(ahora, IntType.DIV_ZERO, pid=pcb.pid)
             return
         if pcb.rafaga_restante == 0:
@@ -145,3 +117,4 @@ class Reloj:
             s.ic.raise_int(ahora, IntType.IO_REQUEST, pid=pcb.pid, duracion=pedido)
         elif s.quantum_restante == 0:
             s.ic.raise_int(ahora, IntType.TIMER, pid=pcb.pid)
+

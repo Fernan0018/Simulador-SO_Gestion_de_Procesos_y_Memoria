@@ -1,10 +1,3 @@
-"""Demo del núcleo: reloj, interrupciones, PCB, scheduler y memoria básicos.
-
-Uso:  python src/demo_reloj.py
-
-Muestra paso a paso un escenario con Round Robin (quantum 3), E/S, fallos de
-página y señales STOP / CONT / KILL, y al final un resumen por proceso.
-"""
 from kernel.interrupts import IntType
 from kernel.simulacion import construir
 from kernel.stubs import MemoriaPorDemanda, SchedulerBasico
@@ -32,3 +25,4 @@ print(f"{'PID':>4} {'llegada':>8} {'1ª CPU':>7} {'fin':>5} {'espera':>7} {'esta
 for p in procesos:
     print(f"{p.pid:>4} {p.llegada:>8} {p.primera_ejecucion!s:>7} {p.fin!s:>5} "
           f"{p.espera:>7} {p.estado.value:>11}")
+

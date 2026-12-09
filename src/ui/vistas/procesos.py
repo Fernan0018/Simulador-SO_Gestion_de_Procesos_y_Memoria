@@ -1,4 +1,3 @@
-"""Diálogos para agregar y quitar procesos desde la interfaz."""
 import tkinter as tk
 from tkinter import ttk
 
@@ -6,8 +5,6 @@ from ui import tema as t
 
 
 class _Dialogo(tk.Toplevel):
-    """Ventana modal con el estilo de la interfaz."""
-
     def __init__(self, padre, f: t.Fuentes, titulo: str):
         super().__init__(padre)
         self.f = f
@@ -39,7 +36,7 @@ class _Dialogo(tk.Toplevel):
         self.geometry(f"+{max(0, x)}+{max(0, y)}")
         try:
             self.grab_set()
-        except tk.TclError:          # la ventana aún no es visible
+        except tk.TclError:
             pass
 
     def mostrar_error(self, texto):
@@ -47,13 +44,7 @@ class _Dialogo(tk.Toplevel):
 
 
 class DialogoAgregar(_Dialogo):
-    """Formulario para agregar uno o varios procesos iguales.
-
-    `al_agregar(valores)` recibe el formulario como texto y devuelve un mensaje de
-    error (str) o None si se agregaron.
-    """
-
-    CAMPOS = (  # (clave, etiqueta, ayuda)
+    CAMPOS = (
         ("pid", "PID", "del primero; los demás siguen en orden"),
         ("cantidad", "Cantidad", "procesos iguales a agregar"),
         ("llegada", "Llegada", "tick en que llega el primero"),
@@ -96,8 +87,6 @@ class DialogoAgregar(_Dialogo):
 
 
 class DialogoQuitar(_Dialogo):
-    """Elige un proceso del escenario para quitarlo. `al_quitar(pid)` devuelve error o None."""
-
     def __init__(self, padre, f: t.Fuentes, pids, al_quitar):
         super().__init__(padre, f, "Quitar proceso")
         self.al_quitar = al_quitar
@@ -122,3 +111,4 @@ class DialogoQuitar(_Dialogo):
             self.mostrar_error(error)
         else:
             self.destroy()
+

@@ -1,4 +1,3 @@
-"""Panel de configuración: escenario, algoritmo, quantum, memoria y reemplazo."""
 import tkinter as tk
 from tkinter import ttk
 
@@ -34,7 +33,6 @@ class PanelConfiguracion(tk.Frame):
         self._campo(c, "Algoritmo")
         t.segmentado(c, f, self.v_algoritmo, ("FCFS", "SJF", "RR"),
                      comando=self._algoritmo_cambiado).pack(fill="x", pady=(0, 8))
-        # Solo con SJF: expropiativo (SRTF). Se deshabilita y desmarca con FCFS y RR.
         self.chk_expropiativo = tk.Checkbutton(
             c, text="Modo expropiativo (SRTF)", variable=self.v_expropiativo, font=f.cuerpo,
             bg=t.PANEL, fg=t.TEXTO, selectcolor=t.CAMPO, activebackground=t.PANEL,
@@ -85,7 +83,6 @@ class PanelConfiguracion(tk.Frame):
                                  wraplength=240, justify="left", anchor="w")
         self.lbl_info.pack(fill="x", pady=(12, 0))
 
-    # --- construcción ------------------------------------------------------------
 
     def _titulo(self, padre, texto):
         tk.Label(padre, text=f"// {texto.upper()}", font=self.f.etiqueta, fg=t.ACENTO_CLARO,
@@ -113,10 +110,8 @@ class PanelConfiguracion(tk.Frame):
         if rr and not self.v["quantum"].get().strip():
             self.v["quantum"].set("2")
 
-    # --- datos ---------------------------------------------------------------------
 
     def cargar(self, nombre_escenario: str, escenario: Escenario, config: Configuracion):
-        """Muestra en el formulario la configuración que está corriendo."""
         self.v_escenario.set(nombre_escenario)
         self.v_algoritmo.set(config.algoritmo)
         self.v_expropiativo.set(config.expropiativo)
@@ -131,7 +126,6 @@ class PanelConfiguracion(tk.Frame):
         self.actualizar_info(escenario)
 
     def actualizar_info(self, escenario: Escenario):
-        """Descripción, cantidad de procesos y señales del escenario."""
         n = len(escenario.procesos)
         self.lbl_cantidad.configure(text=f"{n} en el escenario")
         info = []
@@ -143,7 +137,6 @@ class PanelConfiguracion(tk.Frame):
         self.lbl_info.configure(text="\n\n".join(info))
 
     def leer(self) -> dict:
-        """Valores del formulario como texto (los valida el controlador)."""
         d = {k: v.get() for k, v in self.v.items()}
         d["algoritmo"] = self.v_algoritmo.get()
         d["reemplazo"] = self.v_reemplazo.get()
@@ -152,3 +145,4 @@ class PanelConfiguracion(tk.Frame):
 
     def mostrar_error(self, texto: str):
         self.lbl_error.configure(text=texto)
+
