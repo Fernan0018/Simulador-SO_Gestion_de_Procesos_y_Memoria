@@ -80,7 +80,7 @@
 
 El simulador emula cómo un sistema operativo gestiona *procesos* y *memoria*. Cada paso queda registrado en un log transaccional y los algoritmos se ejecutan como respuesta a *interrupciones*, igual que en un sistema operativo real.
 
-- *Planificación de la CPU:* FCFS, SJF (no expropiativo) y Round Robin con quantum configurable. El _scheduler_ elige el proceso y el _dispatcher_ hace el cambio de contexto.
+- *Planificación de la CPU:* FCFS, SJF (no expropiativo o expropiativo, también llamado SRTF) y Round Robin con quantum configurable. El _scheduler_ elige el proceso y el _dispatcher_ hace el cambio de contexto.
 - *Estados del proceso (PCB):* NUEVO, LISTO, EJECUCION, BLOQUEADO, SUSPENDIDO y TERMINADO.
 - *Memoria paginada:* frames de tamaño fijo, frames reservados para el SO, fallos de página y reemplazo FIFO o LRU.
 - *Interrupciones:* llegada de proceso, fallo de página, solicitud y fin de E/S, fin de quantum (timer), fin de proceso, división entre cero y señales `KILL`, `STOP` y `CONT`.
@@ -191,7 +191,8 @@ Cuando la simulación termina, *Iniciar* y *Paso* se desactivan. Para volver a v
     #table(columns: (auto, 1fr),
       table.header[Opción][Valores y efecto],
       [*Escenario*], [Los archivos de `escenarios/`, o cualquier `.json` con *Abrir…*. Carga procesos, señales y configuración, y reinicia.],
-      [*Algoritmo*], [FCFS, SJF o RR: política de planificación de la CPU.],
+      [*Algoritmo*], [FCFS, SJF o RR: política de planificación de la CPU. En SJF, a igual ráfaga restante gana el que entró antes a listos (columna *Prio.* del PCB).],
+      [*Modo expropiativo (SRTF)*], [Solo con SJF. Si llega a LISTO un proceso con ráfaga restante _estrictamente menor_ que la del que está en CPU, este se expropia y vuelve a LISTO. Con FCFS y RR se desactiva.],
       [*Quantum*], [Entero ≥ 1, solo RR. Ticks seguidos en la CPU antes del `TIMER`. Con FCFS y SJF se desactiva. Vacío = 2.],
       [*Carga pág.*], [Entero ≥ 1. Ticks que tarda en cargarse una página tras un fallo; mientras tanto el proceso está BLOQUEADO.],
       [*N*], [Entero ≥ 2. Número total de frames de la memoria física.],
@@ -242,7 +243,7 @@ La sección *\/\/ PROCESOS* del panel de configuración permite cambiar los proc
 
 *− Quitar* elige un proceso de la lista y lo saca del escenario junto con sus señales. Como cambia todo lo que ya pasó, la simulación vuelve al tick 0. El escenario debe conservar al menos un proceso.
 
-*Guardar…* guarda el escenario como archivo JSON, con los procesos actuales y la configuración que está corriendo. Así los cambios no se pierden y el archivo se puede volver a abrir con *Abrir…*. Mientras haya cambios sin guardar, la barra superior muestra `· modificado` junto al nombre del escenario. *Reiniciar* y *Aplicar y reiniciar* conservan los procesos agregados.
+*Guardar…* guarda el escenario como archivo JSON, con los procesos actuales y la configuración que está corriendo. Así los cambios no se pierden y el archivo se puede volver a abrir con *Abrir…*. Mientras haya cambios sin guardar, la barra superior muestra `· modificado` junto al nombre del escenario. *Reiniciar* y *Aplicar y reiniciar* conservan los procesos agregados. El modo expropiativo (SRTF) no se guarda en el archivo, porque el formato de los escenarios todavía no lo admite: al volver a abrirlo hay que marcarlo de nuevo (la interfaz lo avisa al guardar).
 
 // ---------------------------------------------------------------- 7b
 = CPU y colas
@@ -265,7 +266,7 @@ Si hay más de 10 procesos en una cola, se muestran los 10 primeros y un `+N` co
 
 #table(columns: (auto, 1fr),
   table.header[Métrica][Cómo se calcula],
-  [*Cambios contexto*], [Veces que el dispatcher cambió de un proceso a otro distinto. Debajo se ve el último cambio (saliente → entrante y tick).],
+  [*Cambios contexto*], [Veces que el dispatcher cambió de un proceso a otro distinto. Debajo se ve el último cambio (saliente → entrante y tick). Con SRTF, además, cuántos fueron expropiaciones (`exprop.`).],
   [*Fallos de página*], [Accesos a páginas que no estaban en memoria. Debajo: cuántas páginas se desalojaron (reemplazos) y la política usada.],
   [*Uso de CPU*], [Ticks útiles / tiempo total. Debajo: ticks útiles, ticks perdidos (la CPU estaba ocupada pero el proceso tuvo un fallo de página) y ticks ociosos (CPU libre).],
   [*Rendimiento*], [Procesos completados normalmente / tiempo total.],
@@ -284,7 +285,7 @@ Mientras la simulación corre, el tiempo total es el tick actual, así que las m
 
 Cada columna es un tick, y la última columna es el tick actual (con su número en blanco).
 
-- *Fila CPU:* proceso que usó la CPU en ese tick (`—` = libre).
+- *Fila CPU:* proceso que usó la CPU en ese tick (`—` = libre). Con SRTF, un triángulo rojo en la esquina marca el tick en que un proceso más corto expropió la CPU; al pasar el mouse se lee cuál fue el desalojado.
 - *Fila INT:* interrupciones atendidas en ese tick, abreviadas con el número del proceso. Por ejemplo, `PF1` es un fallo de página de P1.
 - *Una fila por proceso:* el estado en cada tick, con un color y una letra para distinguirlos aunque no se vean bien los colores.
 
@@ -347,6 +348,7 @@ Arriba a la derecha se ven N, T, K y la política de reemplazo. Cuando un proces
   [*Lleg.*], [Tick de llegada.],
   [*Ráfaga*], [Ticks de CPU que necesita en total.],
   [*Rest.*], [Ticks de CPU que le faltan.],
+  [*Prio.*], [Orden en que entró por última vez a la cola de listos (0, 1, 2…; menor = entró antes). La asigna el scheduler y SJF la usa para desempatar. `—` = todavía no llegó.],
   [*PC*], [Contador de programa guardado en su último cambio de contexto.],
   [*Tabla de páginas*], [Páginas cargadas en memoria, en formato página→frame.],
   [*Espera*], [Ticks acumulados en LISTO.],
@@ -434,6 +436,31 @@ Sigue el filtro *MEMORIA* del log para ver qué página sale en cada reemplazo.
   [6], [27 / 55], [29 / 59],
 )
 Con memoria suficiente, la política de reemplazo no importa. Con poca memoria, cada fallo bloquea al proceso y el tiempo total crece.
+
+== E. SJF expropiativo (SRTF)
+
+Guarda este escenario como `srtf_clasico.json` y ábrelo con *Abrir…*:
+
+```json
+{
+  "nombre": "SRTF clásico",
+  "configuracion": {"algoritmo": "SJF"},
+  "procesos": [
+    {"pid": 1, "llegada": 0, "rafaga": 7, "paginas": 1},
+    {"pid": 2, "llegada": 2, "rafaga": 4, "paginas": 1},
+    {"pid": 3, "llegada": 4, "rafaga": 1, "paginas": 1},
+    {"pid": 4, "llegada": 5, "rafaga": 4, "paginas": 1}
+  ]
+}
+```
+
++ Corre con SJF normal: espera promedio *6.25* y *6* cambios de contexto.
++ Marca *Modo expropiativo (SRTF)*, pulsa *APLICAR Y REINICIAR* e *Iniciar*. La espera baja a *4.25*, la respuesta promedio a *1.25* y los cambios de contexto suben a *9*, de los cuales *2* son expropiaciones.
++ En la línea de tiempo, las marcas de los ticks 4 y 7 son las expropiaciones: P3 (ráfaga 1) le quita la CPU a P1 y luego P3 se la quita a P2. P1 queda partido en varios bloques de ejecución; por eso con SRTF la espera y la respuesta de un proceso ya no coinciden.
+
+#captura("linea_tiempo_srtf.png", [SRTF: expropiaciones marcadas en la esquina de la fila CPU (ticks 4 y 7).])
+
+Las cifras incluyen los fallos de página iniciales (cada proceso carga su página al empezar), por eso difieren un poco del ejercicio de clase sin memoria.
 
 // ---------------------------------------------------------------- 15
 = Uso por consola

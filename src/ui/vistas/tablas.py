@@ -74,10 +74,10 @@ class TablaPCB:
     def __init__(self, padre, f: t.Fuentes):
         self.marco, c, self.det = t.panel(padre, f, "Tabla de PCB")
         self.tabla = _Tabla(c, [("pid", "PID"), ("estado", "ESTADO"), ("lleg", "LLEG."),
-                                ("raf", "RÁFAGA"), ("rest", "REST."), ("pc", "PC"),
-                                ("tabla", "TABLA DE PÁGINAS"), ("esp", "ESPERA"),
+                                ("raf", "RÁFAGA"), ("rest", "REST."), ("prio", "PRIO."),
+                                ("pc", "PC"), ("tabla", "TABLA DE PÁGINAS"), ("esp", "ESPERA"),
                                 ("cpu1", "1ª CPU"), ("fin", "FIN")],
-                            [50, 104, 50, 60, 50, 40, 150, 60, 60, 80], alto=4)
+                            [50, 104, 50, 60, 50, 50, 40, 150, 60, 60, 80], alto=4)
         tv = self.tabla.tree
         for est, color in t.TEXTO_ESTADO.items():
             tv.tag_configure(est, foreground=color)
@@ -92,6 +92,7 @@ class TablaPCB:
             if p["fin"] is not None and p["causa_fin"] in ("KILL", "DIV_ZERO"):
                 fin = f"{p['fin']} ({'KILL' if p['causa_fin'] == 'KILL' else 'ERR'})"
             datos.append((p["pid"], (f"P{p['pid']}", p["estado"], p["llegada"], p["rafaga"],
-                                     p["restante"], p["pc"], p["tabla"], p["espera"],
+                                     p["restante"], _guion(p["prioridad"]), p["pc"], p["tabla"],
+                                     p["espera"],
                                      _guion(p["primera_ejecucion"]), fin), p["estado"]))
         self.tabla.poner(datos)

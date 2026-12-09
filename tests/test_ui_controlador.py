@@ -10,8 +10,13 @@ if str(RAIZ / "src") not in sys.path:
 
 from scenarios import (Configuracion, ConfiguracionInvalida, EscenarioInvalido, cargar_escenario,
                        ejecutar_escenario, escenario_desde_dict, listar_escenarios)
+from kernel.simulacion import construir
+from kernel.transaction_log import TransactionLog
+from metrics import RecolectorMetricas
+from processes.dispatcher import Dispatcher
+from scenarios.config import crear_memoria, crear_scheduler
 from ui.controlador import (SimulacionEnVivo, configuracion_desde_formulario, escenario_a_dict,
-                            procesos_desde_formulario)
+                            expropiativo_desde_formulario, procesos_desde_formulario)
 
 ESCENARIOS = listar_escenarios(RAIZ / "escenarios")
 
@@ -224,6 +229,76 @@ class TestAgregarProcesos(unittest.TestCase):
         self.assertEqual((guardado.configuracion.algoritmo, guardado.configuracion.frames), ("SJF", 8))
 
 
+CLASICO = [{"pid": 1, "llegada": 0, "rafaga": 7}, {"pid": 2, "llegada": 2, "rafaga": 4},
+           {"pid": 3, "llegada": 4, "rafaga": 1}, {"pid": 4, "llegada": 5, "rafaga": 4}]
+
+
+class TestSJFExpropiativo(unittest.TestCase):
+    """Caso clásico de docs/guia_ui_sjf_expropiativo.md."""
+
+    def sim(self, expropiativo=True):
+        sim = SimulacionEnVivo(esc(CLASICO), expropiativo=expropiativo)
+        sim.reiniciar(sim.config.con(algoritmo="SJF"), expropiativo=expropiativo)
+        return sim
+
+    def test_formulario_solo_con_sjf(self):
+        self.assertTrue(expropiativo_desde_formulario({"algoritmo": "SJF", "expropiativo": True}))
+        self.assertFalse(expropiativo_desde_formulario({"algoritmo": "SJF", "expropiativo": False}))
+        self.assertFalse(expropiativo_desde_formulario({"algoritmo": "RR", "expropiativo": True}))
+
+    def test_caso_clasico_srtf(self):
+        """Avanzar tick a tick con SRTF da lo mismo que el núcleo corriendo solo
+        (`construir(..., expropiativo=True)`), con la misma memoria paginada."""
+        sim = self.sim()
+        correr_todo(sim)
+        self.assertEqual(sim.razon, "TERMINADO")
+
+        cfg = sim.config
+        log = TransactionLog(echo=False)
+        procesos = sim.escenario.crear_pcbs()
+        rec = RecolectorMetricas(log, pids=[p.pid for p in procesos])
+        reloj = construir(procesos, scheduler=crear_scheduler(cfg, log), dispatcher=Dispatcher(log),
+                          crear_memoria=crear_memoria(cfg), costo_carga=cfg.costo_carga, log=log,
+                          expropiativo=True)
+        razon = reloj.ejecutar(max_ticks=cfg.max_ticks)
+        self.assertEqual(sim.razon, razon)
+        self.assertEqual(sim.metricas(), rec.resumen(procesos, reloj.s.dispatcher.cambios_contexto,
+                                                     reloj.tick, razon))
+        exp = [e for e in log.entries if e.evento == "SCHED_EXPROPIACION"]
+        self.assertGreater(len(exp), 0)
+        self.assertEqual(sim.expropiaciones, len(exp))
+        lt = sim.linea_tiempo()
+        self.assertEqual({k: v for k, v in lt.items() if k != "expropiaciones"}, rec.linea_tiempo())
+        self.assertEqual(sum(len(v) for v in lt["expropiaciones"].values()), len(exp))
+        self.assertEqual(sim.cpu()["algoritmo"], "SJF · SRTF")
+
+    def test_desmarcado_es_igual_a_sjf_de_siempre(self):
+        sim = self.sim(expropiativo=False)
+        correr_todo(sim)
+        r = ejecutar_escenario(sim.escenario, algoritmo="SJF")
+        self.assertEqual(sim.metricas(), r.metricas)
+        self.assertEqual(sim.expropiaciones, 0)
+        self.assertNotIn("expropiaciones", sim.linea_tiempo())
+
+    def test_se_apaga_con_otro_algoritmo_o_escenario(self):
+        sim = self.sim()
+        sim.reiniciar(sim.config.con(algoritmo="RR"))
+        self.assertFalse(sim.expropiativo)
+        sim.reiniciar(sim.config.con(algoritmo="SJF"), expropiativo=True)
+        self.assertTrue(sim.expropiativo)
+        sim.reiniciar()                                  # Reiniciar conserva el modo
+        self.assertTrue(sim.expropiativo)
+        sim.reiniciar(escenario=cargar_escenario(ESCENARIOS[0]))
+        self.assertFalse(sim.expropiativo)
+
+    def test_prioridad_por_ingreso_en_la_tabla(self):
+        sim = self.sim(expropiativo=False)
+        sim.paso()
+        filas = {f["pid"]: f for f in sim.filas_pcb()}
+        self.assertEqual(filas[1]["prioridad"], 0)
+        self.assertIsNone(filas[2]["prioridad"])         # aún NUEVO
+
+
 class TestVentana(unittest.TestCase):
     """Abre la ventana real y corre cada escenario completo. Se salta sin pantalla."""
 
@@ -286,6 +361,23 @@ class TestVentana(unittest.TestCase):
             self.assertEqual(len(cargar_escenario(ruta).procesos), 5)
         self.assertEqual(app.nombre, "mio.json")
         self.assertNotIn("modificado", app.barra.lbl_escenario.cget("text"))
+
+    def test_checkbox_srtf(self):
+        from ui.app import App
+        app = App(self.root, RAIZ / "escenarios" / "basico.json")
+        cfg = app.configuracion
+        self.assertEqual(str(cfg.chk_expropiativo.cget("state")), "disabled")   # basico usa FCFS
+        cfg.v_algoritmo.set("SJF"); cfg._algoritmo_cambiado()
+        self.assertEqual(str(cfg.chk_expropiativo.cget("state")), "normal")
+        self.assertFalse(cfg.v_expropiativo.get())
+        cfg.v_expropiativo.set(True)
+        app.aplicar()
+        self.assertTrue(app.sim.expropiativo)
+        self.assertTrue(cfg.v_expropiativo.get())
+        cfg.v_algoritmo.set("RR"); cfg._algoritmo_cambiado()
+        self.assertFalse(cfg.v_expropiativo.get())
+        app.aplicar()
+        self.assertFalse(app.sim.expropiativo)
 
     def test_aplicar_configuracion_invalida_muestra_error(self):
         from ui.app import App

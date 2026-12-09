@@ -40,12 +40,14 @@ class PanelMetricas:
         self.valores[clave].configure(text=valor)
         self.subs[clave].configure(text=sub)
 
-    def mostrar(self, metricas: dict, reemplazo: str, ultimo_cambio=None):
+    def mostrar(self, metricas: dict, reemplazo: str, ultimo_cambio=None, expropiaciones=None):
         g = metricas["globales"]
         sub = "aún ninguno"
         if ultimo_cambio is not None:
             d = ultimo_cambio.datos
             sub = f"P{d.get('saliente')} → P{d.get('entrante', ultimo_cambio.pid)} · t={ultimo_cambio.tick}"
+        if expropiaciones is not None:      # SRTF: cuántos cambios fueron expropiaciones
+            sub = f"{expropiaciones} exprop. · " + (sub if ultimo_cambio is not None else "—")
         self._poner("cambios", str(g["cambios_contexto"]), sub)
         self._poner("fallos", str(g["fallos_pagina"]), f"{g['reemplazos']} reempl. · {reemplazo}")
         self._poner("uso", f"{g['uso_cpu'] * 100:.0f}%",
