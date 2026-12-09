@@ -30,6 +30,7 @@ def _entero(campo: str, valor, minimo: int) -> int:
 class Configuracion:
     algoritmo: str = "FCFS"             # FCFS | SJF | RR
     quantum: Optional[int] = None       # solo RR (por defecto 2); en FCFS/SJF se ignora
+    expropiativo: bool = False          # solo SJF: True = SRTF; en FCFS/RR se ignora
     frames: int = 16                    # N: frames físicos en total
     tamano_frame: int = 4               # T: tamaño de página/frame
     frames_so: int = 2                  # K: frames reservados para el SO
@@ -52,6 +53,10 @@ class Configuracion:
                 else _entero("quantum", self.quantum, 1)
         else:
             quantum = None
+        if not isinstance(self.expropiativo, bool):
+            raise ConfiguracionInvalida(
+                f"expropiativo debe ser true o false (recibido: {self.expropiativo!r})")
+        expropiativo = self.expropiativo and algoritmo == "SJF"
         _entero("frames", self.frames, 2)
         _entero("tamano_frame", self.tamano_frame, 1)
         _entero("frames_so", self.frames_so, 0)
@@ -66,6 +71,7 @@ class Configuracion:
         object.__setattr__(self, "algoritmo", algoritmo)
         object.__setattr__(self, "reemplazo", reemplazo)
         object.__setattr__(self, "quantum", quantum)
+        object.__setattr__(self, "expropiativo", expropiativo)
 
     def con(self, **cambios) -> "Configuracion":
         """Copia con algunos parámetros cambiados (se vuelve a validar)."""
@@ -75,23 +81,33 @@ class Configuracion:
     def frames_usuario(self) -> int:
         return self.frames - self.frames_so
 
+    @property
+    def nombre_algoritmo(self) -> str:
+        """FCFS, SJF, SRTF (SJF expropiativo) o RR q=N."""
+        if self.quantum is not None:
+            return f"RR q={self.quantum}"
+        return "SRTF" if self.expropiativo else self.algoritmo
+
     def etiqueta(self) -> str:
-        alg = self.algoritmo if self.quantum is None else f"RR q={self.quantum}"
+        alg = self.nombre_algoritmo
         return f"{alg} | N={self.frames} | {self.reemplazo}"
 
     def como_dict(self) -> dict:
-        return {"algoritmo": self.algoritmo, "quantum": self.quantum,
+        d = {"algoritmo": self.algoritmo, "quantum": self.quantum,
                 "memoria": {"frames": self.frames, "tamano_frame": self.tamano_frame,
                             "frames_so": self.frames_so, "reemplazo": self.reemplazo,
                             "costo_carga": self.costo_carga},
                 "cpus": self.cpus, "max_ticks": self.max_ticks}
+        if self.algoritmo == "SJF":
+            d["expropiativo"] = self.expropiativo
+        return d
 
 
 def crear_scheduler(config: Configuracion, log=None):
     if config.algoritmo == "FCFS":
         return SchedulerFCFS(log=log)
     if config.algoritmo == "SJF":
-        return SchedulerSJF(log=log)
+        return SchedulerSJF(log=log, expropiativo=config.expropiativo)
     return SchedulerRR(quantum=config.quantum, log=log)
 
 
@@ -100,5 +116,5 @@ def crear_memoria(config: Configuracion) -> Callable:
     def fabrica(log, ic, procesos):
         return Memoria(log, ic, procesos, num_frames=config.frames,
                        tamano_frame=config.tamano_frame, frames_so=config.frames_so,
-                       algoritmo=config.reemplazo)
+                       algoritmo=config.reemplazo, costo_carga=config.costo_carga)
     return fabrica

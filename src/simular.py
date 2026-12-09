@@ -20,8 +20,11 @@ from scenarios import (ConfiguracionInvalida, EscenarioInvalido, cargar_escenari
 def _parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="Simulador de SO: corre un escenario JSON.")
     p.add_argument("escenario", help="ruta del archivo .json (carpeta escenarios/)")
-    p.add_argument("--algoritmo", choices=["FCFS", "SJF", "RR", "fcfs", "sjf", "rr"])
+    p.add_argument("--algoritmo", choices=["FCFS", "SJF", "SRTF", "RR", "fcfs", "sjf", "srtf", "rr"],
+                   help="SRTF = SJF expropiativo")
     p.add_argument("--quantum", type=int, help="solo Round Robin")
+    p.add_argument("--expropiativo", action=argparse.BooleanOptionalAction, default=None,
+                   help="solo SJF: modo expropiativo (SRTF) o, con --no-expropiativo, SJF normal")
     p.add_argument("--frames", type=int, help="N: frames físicos totales")
     p.add_argument("--tamano-frame", type=int, dest="tamano_frame", help="T")
     p.add_argument("--frames-so", type=int, dest="frames_so", help="K: frames del SO")
@@ -36,9 +39,12 @@ def _parser() -> argparse.ArgumentParser:
 
 def main(argv=None) -> int:
     args = _parser().parse_args(argv)
-    cambios = {k: getattr(args, k) for k in ("algoritmo", "quantum", "frames", "tamano_frame",
+    cambios = {k: getattr(args, k) for k in ("algoritmo", "quantum", "expropiativo", "frames", "tamano_frame",
                                              "frames_so", "reemplazo", "costo_carga",
                                              "max_ticks") if getattr(args, k) is not None}
+    if str(cambios.get("algoritmo", "")).upper() == "SRTF":
+        cambios["algoritmo"] = "SJF"
+        cambios.setdefault("expropiativo", True)
     try:
         escenario = cargar_escenario(args.escenario)
         if args.log:
