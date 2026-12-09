@@ -155,9 +155,9 @@ El proyecto es liviano y no tiene dependencias externas. Cifras de la carpeta de
 | Métrica | Valor |
 |---|---|
 | Archivos versionados | 95 |
-| Peso total en disco | **2,6 MB** (2.660 KB) |
+| Peso total en disco | **2,6 MB** (2.622 KB) |
 | ZIP de entrega | 1,9 MB |
-| Código Python | 6.669 líneas en 56 archivos (4.368 en `src/` y 2.301 en `tests/`) |
+| Código Python | 6.152 líneas en 56 archivos (3.919 en `src/` y 2.233 en `tests/`), sin comentarios ni docstrings |
 | Documentación | 3.635 líneas en 8 archivos Markdown |
 | Capturas de la interfaz | 16 PNG (956 KB) |
 | Manuales en PDF | 2 (instalación y uso) |
