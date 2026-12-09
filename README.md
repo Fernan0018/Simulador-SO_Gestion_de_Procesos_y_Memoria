@@ -84,7 +84,7 @@ Simulador de un sistema operativo que emula la **gestión de procesos** y la **g
 
 Todos los comandos se corren desde la carpeta del proyecto, con el entorno virtual activado.
 
-**Interfaz en vivo.** Abre la ventana con el mapa de frames, la línea de tiempo, la tabla de PCB, las métricas y el log paso a paso, que se actualizan en cada tick. Desde la ventana se elige el escenario, el algoritmo, el quantum, la memoria (N, T, K) y el reemplazo, y se controla la simulación (iniciar, pausar, paso a paso, reiniciar y velocidad). También se pueden agregar procesos en vivo (uno o muchos a la vez), quitarlos y guardar el escenario modificado en JSON. Cómo se usa cada pantalla: [manual de uso](docs/manual_de_uso.md).
+**Interfaz en vivo.** Abre la ventana con el mapa de frames, la línea de tiempo, la tabla de PCB, las métricas y el log paso a paso, que se actualizan en cada tick. Desde la ventana se elige el escenario, el algoritmo (SJF con o sin expropiación / SRTF), el quantum, la memoria (N, T, K) y el reemplazo, y se controla la simulación (iniciar, pausar, paso a paso, reiniciar y velocidad). También se pueden agregar procesos en vivo (uno o muchos a la vez), quitarlos y guardar el escenario modificado en JSON. Cómo se usa cada pantalla: [manual de uso](docs/manual_de_uso.md).
 
 ```
 python src/interfaz.py
