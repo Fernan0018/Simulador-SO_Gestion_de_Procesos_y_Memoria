@@ -1,6 +1,6 @@
 # Manual de uso — Simulador de SO: Gestión de Procesos y Memoria
 
-Este manual explica cómo instalar el simulador, cómo abrir la **interfaz en vivo** y qué muestra cada pantalla, opción y configuración. También cubre las formas de usarlo por consola y los problemas más comunes.
+Este manual explica cómo abrir la **interfaz en vivo** y qué muestra cada pantalla, opción y configuración. También cubre las formas de usarlo por consola y los problemas más comunes. La instalación paso a paso, para Windows, Linux, macOS, sin Git, sin internet y en Google Colab, está en el [manual de instalación](manual_de_instalacion.md) ([PDF](manual/manual_de_instalacion.pdf)).
 
 > Versión en PDF lista para enviar: [`manual/manual_de_uso.pdf`](manual/manual_de_uso.pdf).
 
@@ -38,6 +38,8 @@ El simulador emula cómo un sistema operativo gestiona **procesos** y **memoria*
 El tiempo avanza en **ticks**. En cada tick el reloj atiende las interrupciones pendientes por prioridad, el scheduler asigna la CPU si está libre y el proceso en ejecución trabaja un tick.
 
 ## 2. Requisitos e instalación
+
+> Esta sección es el resumen. El paso a paso completo por sistema operativo, la instalación sin Git y sin internet, Google Colab y una lista de verificación están en el [manual de instalación](manual_de_instalacion.md).
 
 **Requisitos**
 

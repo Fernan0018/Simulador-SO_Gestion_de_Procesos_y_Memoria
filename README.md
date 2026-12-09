@@ -2,7 +2,7 @@
 
 Simulador de un sistema operativo que emula la **gestión de procesos** y la **gestión de memoria** de forma **transaccional**: cada paso y cada cambio de estado del sistema queda registrado y se muestra en tiempo real. Los algoritmos de gestión se ejecutan como respuesta a **interrupciones**, igual que en un sistema operativo real.
 
-> **Estado del proyecto:** completo, versión de entrega. Están implementados e integrados el núcleo (reloj, interrupciones, PCB y manejadores), la planificación (FCFS, SJF con modo expropiativo SRTF y Round Robin) con dispatcher y cambios de contexto, la memoria paginada con reemplazo FIFO y LRU, los escenarios en JSON, las métricas, la línea de tiempo, la matriz de combinaciones, la interfaz en vivo y el manual de uso. Última actualización: 9 de diciembre de 2026.
+> **Estado del proyecto:** completo, versión de entrega. Están implementados e integrados el núcleo (reloj, interrupciones, PCB y manejadores), la planificación (FCFS, SJF con modo expropiativo SRTF y Round Robin) con dispatcher y cambios de contexto, la memoria paginada con reemplazo FIFO y LRU, los escenarios en JSON, las métricas, la línea de tiempo, la matriz de combinaciones, la interfaz en vivo y los manuales de instalación y de uso. Última actualización: 9 de diciembre de 2026.
 
 ## Qué incluye (objetivo del proyecto)
 
@@ -54,6 +54,8 @@ Simulador de un sistema operativo que emula la **gestión de procesos** y la **g
 - Git (solo para clonar el repositorio)
 
 ## Instalación
+
+Resumen rápido para dejar el simulador funcionando. El **manual de instalación completo** —Windows, Linux, macOS, sin Git, sin internet, Google Colab, verificación y problemas frecuentes— está en [`docs/manual_de_instalacion.md`](docs/manual_de_instalacion.md) y en [PDF](docs/manual/manual_de_instalacion.pdf).
 
 1. Clonar el repositorio:
 
@@ -140,11 +142,26 @@ src/
   generar_matriz.py  genera docs/combinaciones.md
 escenarios/     escenarios de ejemplo en JSON (básico, E/S y señales, error, memoria justa, Belady y SRTF clásico)
 notebooks/      cuaderno para correr el simulador en Google Colab
-docs/           arquitectura, contratos entre módulos, escenarios, matriz, guía de SRTF y manual de uso
+docs/           arquitectura, contratos, escenarios, matriz, guía de SRTF y manuales
   img/          capturas de la interfaz usadas en el manual
-  manual/       manual de uso en PDF (y su fuente en Typst)
+  manual/       manuales de instalación y de uso en PDF (y su fuente en Typst)
 tests/          pruebas
 ```
+
+## Tamaño del proyecto
+
+El proyecto es liviano y no tiene dependencias externas. Cifras de la carpeta de entrega, sin `.venv` ni `.git` (9 de diciembre de 2026):
+
+| Métrica | Valor |
+|---|---|
+| Archivos versionados | 95 |
+| Peso total en disco | **2,6 MB** (2.660 KB) |
+| ZIP de entrega | 1,9 MB |
+| Código Python | 6.669 líneas en 56 archivos (4.368 en `src/` y 2.301 en `tests/`) |
+| Documentación | 3.635 líneas en 8 archivos Markdown |
+| Capturas de la interfaz | 16 PNG (956 KB) |
+| Manuales en PDF | 2 (instalación y uso) |
+| Pruebas | 190, incluidas las de interfaz si hay pantalla |
 
 ## Documentación
 
@@ -153,7 +170,8 @@ tests/          pruebas
 - [Escenarios, métricas y matriz](docs/escenarios.md): formato JSON, validaciones, definición de cada métrica y cómo se genera la matriz.
 - [Guía de integración de SJF expropiativo (SRTF)](docs/guia_ui_sjf_expropiativo.md): cambios del núcleo para SRTF y cómo se conectan con la interfaz.
 - [Matriz de combinaciones](docs/combinaciones.md): qué cambia en cada combinación de algoritmo, quantum, memoria y reemplazo (generada automáticamente).
-- [Manual de uso](docs/manual_de_uso.md): instalación, cada pantalla de la interfaz, opciones, escenarios, recorridos guiados y problemas frecuentes. Versión para enviar: [PDF](docs/manual/manual_de_uso.pdf).
+- [Manual de instalación](docs/manual_de_instalacion.md): requisitos, instalación paso a paso en Windows, Linux y macOS, sin Git, sin internet y en Google Colab, verificación y problemas frecuentes. Versión para enviar: [PDF](docs/manual/manual_de_instalacion.pdf).
+- [Manual de uso](docs/manual_de_uso.md): cada pantalla de la interfaz, opciones, escenarios, recorridos guiados y problemas frecuentes. Versión para enviar: [PDF](docs/manual/manual_de_uso.pdf).
 
 ## Integrantes
 
