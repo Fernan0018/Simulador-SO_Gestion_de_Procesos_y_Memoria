@@ -17,7 +17,7 @@ Simulador de un sistema operativo que emula la **gestión de procesos** y la **g
 **Gestión de memoria**
 
 - **Paginación** con mapa de frames (registro inicial, registro final, proceso o SO, y estado del proceso).
-- Reemplazo de páginas (FIFO y LRU).
+- Reemplazo de páginas (FIFO y LRU). Las páginas en carga quedan protegidas hasta que su proceso las usa, así que con poca memoria no hay thrashing sin salida.
 
 **Interrupciones**
 
@@ -101,15 +101,16 @@ python src/interfaz.py escenarios/memoria_justa.json
 python src/demo_reloj.py
 ```
 
-**Escenarios en JSON.** Corre un escenario de la carpeta `escenarios/` y muestra línea de tiempo, tabla de procesos y métricas. Los parámetros de la línea de comandos pisan los del archivo (ver [docs/escenarios.md](docs/escenarios.md)). El modo SJF expropiativo (SRTF) por ahora solo se elige desde la interfaz en vivo:
+**Escenarios en JSON.** Corre un escenario de la carpeta `escenarios/` y muestra línea de tiempo, tabla de procesos y métricas. Los parámetros de la línea de comandos pisan los del archivo (ver [docs/escenarios.md](docs/escenarios.md)). `--algoritmo SRTF` (o `--expropiativo`) usa SJF expropiativo:
 
 ```
 python src/simular.py escenarios/basico.json
 python src/simular.py escenarios/memoria_justa.json --algoritmo RR --quantum 3 --frames 8 --reemplazo LRU
 python src/simular.py escenarios/es_y_senales.json --log
+python src/simular.py escenarios/srtf_clasico.json --no-expropiativo
 ```
 
-**Matriz de combinaciones.** Corre todas las combinaciones (algoritmo x quantum x memoria x reemplazo) de cada escenario y regenera `docs/combinaciones.md`:
+**Matriz de combinaciones.** Corre todas las combinaciones (algoritmo —FCFS, SJF, SRTF, RR— x quantum x memoria x reemplazo) de cada escenario y regenera `docs/combinaciones.md`:
 
 ```
 python src/generar_matriz.py
@@ -117,7 +118,7 @@ python src/generar_matriz.py
 
 **En Google Colab.** El cuaderno `notebooks/Simulador_SO_Colab.ipynb` explica cómo ver resultados, métricas, línea de tiempo y matriz, y corre todo paso a paso. Descarga el proyecto desde GitHub (**Code > Download ZIP**), sube ese zip al panel de archivos de Colab y abre el cuaderno en colab.research.google.com.
 
-**Pruebas** (179 pruebas, incluida la interfaz si hay pantalla):
+**Pruebas** (190 pruebas, incluida la interfaz si hay pantalla):
 
 ```
 python -m unittest discover tests
@@ -137,7 +138,7 @@ src/
   demo_reloj.py demo del núcleo de punta a punta
   simular.py    corre un escenario JSON y muestra métricas
   generar_matriz.py  genera docs/combinaciones.md
-escenarios/     escenarios de ejemplo en JSON
+escenarios/     escenarios de ejemplo en JSON (básico, E/S y señales, error, memoria justa, Belady y SRTF clásico)
 notebooks/      cuaderno para correr el simulador en Google Colab
 docs/           arquitectura, contratos entre módulos, escenarios, matriz, guía de SRTF y manual de uso
   img/          capturas de la interfaz usadas en el manual

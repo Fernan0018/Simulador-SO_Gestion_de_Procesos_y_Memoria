@@ -1,5 +1,7 @@
 # Guía de integración en la UI: SJF expropiativo (SRTF)
 
+> **Estado (9 de diciembre de 2026): integrado.** La interfaz ya tiene la casilla *Modo expropiativo (SRTF)* (PR #39), y `Configuracion` tiene el campo `expropiativo` (sección 3.B), así que el modo se guarda en el JSON del escenario (`"expropiativo": true`), se puede usar en `simular.py --algoritmo SRTF` y aparece en la matriz de combinaciones. El caso clásico de la sección 5 está en `escenarios/srtf_clasico.json`; con paginación real (un fallo de página inicial por proceso) da espera promedio 4.25 y 9 cambios de contexto en vez de 3.0 y 5.
+
 Esta guía resume los cambios realizados en el núcleo del simulador para soportar **SJF expropiativo (SRTF — Shortest Remaining Time First)** y detalla qué ajustes hacer en la interfaz gráfica y en la capa de configuración para exponer esta opción al usuario.
 
 ---

@@ -1,6 +1,6 @@
 # Arquitectura del simulador de SO
 
-> Decisiones acordadas por el grupo (noviembre 2026). Los valores de este documento quedan fijos; cualquier cambio posterior se hace por Pull Request.
+> Decisiones acordadas por el grupo (noviembre 2026). Los valores de este documento quedan fijos; cualquier cambio posterior se hace por Pull Request. Última actualización: 9 de diciembre de 2026 (SRTF, prioridad por ingreso a listos, páginas en tránsito e interfaz terminada).
 
 ## 1. Objetivo y requisitos del profesor
 
@@ -8,7 +8,7 @@ Emular un sistema operativo en dos niveles, **gestión de procesos** y **gestió
 
 Requisitos que condicionan el diseño:
 
-- Algoritmos de planificación: **FCFS, SJF y Round Robin**.
+- Algoritmos de planificación: **FCFS, SJF y Round Robin** (además implementamos SJF expropiativo, **SRTF**).
 - Memoria con **paginación**: lista de frames con registro inicial, registro final, proceso (o `SO` si no hay proceso) y estado de ese proceso.
 - Línea de tiempo con todos los procesos, sus estados y cómo cada interrupción encaja en el tiempo.
 - Mostrar cada PCB y el total de cambios de contexto; mostrar métricas.
@@ -25,11 +25,17 @@ src/
                 sistema.py (estado compartido), simulacion.py (construir),
                 stubs.py (módulos provisionales hasta que existan los reales)
   processes/    pcb.py, dispatcher.py, schedulers/ (base.py, fcfs.py, sjf.py, rr.py)
-  memory/       paginación, mapa de frames, reemplazo (fifo, lru)
+  memory/       memory.py (paginación, mapa de frames, páginas en tránsito), reemplazo.py (FIFO, LRU)
   metrics/      cálculo de métricas y línea de tiempo desde los eventos
-  ui/           interfaz en vivo
+  scenarios/    configuración, carga y validación de escenarios JSON, ejecutor y matriz
+  ui/           interfaz en vivo (Tkinter): controlador.py, app.py, tema.py y vistas/ (un archivo por panel)
+  interfaz.py   abre la interfaz en vivo
+  simular.py    corre un escenario JSON por consola
+  generar_matriz.py  genera docs/combinaciones.md
   demo_reloj.py demo del núcleo de punta a punta por consola
-docs/           arquitectura, manual de uso, cómo ejecutar, matriz de pruebas
+escenarios/     escenarios de ejemplo en JSON
+docs/           arquitectura, contratos, escenarios, matriz, guía de SRTF y manual de uso (md y PDF)
+notebooks/      cuaderno para Google Colab
 tests/          pruebas
 ```
 
@@ -55,7 +61,7 @@ El **reloj** (`kernel/clock.py`) es el dueño del tiempo y levanta las interrupc
 2. Se levantan las interrupciones programadas por el escenario (señales, `DIV_ZERO`).
 3. Cuenta regresiva de las E/S y cargas de página en curso; al llegar a 0 se levanta `IO_COMPLETE`.
 4. `dispatch_all(t)` atiende todo lo pendiente por prioridad.
-5. Si la CPU está libre: `scheduler.siguiente()` y `dispatcher.despachar(...)`.
+5. Si la CPU está libre: `scheduler.siguiente()` y `dispatcher.despachar(...)`. Si está ocupada y el scheduler es expropiativo (SRTF), `Sistema.asignar_cpu` le pregunta `debe_expropiar(en_cpu)`: si hay un listo con ráfaga restante estrictamente menor, el proceso en CPU vuelve a LISTO (`causa="EXPROPIACION"`, evento `SCHED_EXPROPIACION`) y se despacha al más corto.
 6. Se registra el evento `TICK` y se suma 1 a `espera` de cada proceso LISTO.
 7. La CPU ejecuta un tick: consulta la memoria (`acceder`); si hay fallo, el tick se pierde; si no, baja `rafaga_restante` y levanta `PROCESS_END`, `IO_REQUEST` o `TIMER` según corresponda (en ese orden de preferencia).
 
@@ -141,7 +147,10 @@ Las firmas completas y las reglas de cada módulo están en [contratos.md](contr
 Algoritmos implementados (`src/processes/schedulers/`):
 
 - **FCFS** (`SchedulerFCFS`, `fcfs.py`): no expropiativo, cola FIFO estricta por orden de llegada a la cola de listos (`quantum=None`). Es el planificador por defecto en `kernel/simulacion.py`.
-- **SJF** (`SchedulerSJF`, `sjf.py`): no expropiativo (`quantum=None`), elige el proceso con menor `rafaga_restante` y desempata por orden de entrada a la cola de listos (FIFO). *(SRTF queda opcional si sobra tiempo.)*
+- **SJF** (`SchedulerSJF`, `sjf.py`): elige el proceso con menor `rafaga_restante` (`quantum=None`). Tiene dos modos:
+  - **No expropiativo** (`expropiativo=False`, por defecto): el proceso en CPU sigue hasta bloquearse o terminar. Desempata por `pcb.prioridad`, que el scheduler asigna al encolar según el orden de ingreso a la cola de listos (`0, 1, 2...`; menor = entró antes).
+  - **Expropiativo, SRTF** (`expropiativo=True`): si entra a LISTO un proceso con `rafaga_restante` estrictamente menor que la del proceso en CPU, este se expropia (ver 3.1, paso 5). A igual ráfaga restante no se expropia; desempata por llegada y orden FIFO.
+  - Se elige con `Configuracion(algoritmo="SJF", expropiativo=True)` (clave `"expropiativo": true` en el JSON), con la casilla *Modo expropiativo (SRTF)* de la interfaz o con `simular.py --algoritmo SRTF`. Ver [guia_ui_sjf_expropiativo.md](guia_ui_sjf_expropiativo.md).
 - **Round Robin** (`SchedulerRR`, `rr.py`): cola FIFO con `quantum` entero positivo configurable (por defecto `2`). Al consumirse el quantum, el reloj levanta `TIMER` y el manejador reencola el proceso al final mediante `al_expirar_quantum(...)`.
 
 ## 6. Memoria (paginación)
@@ -171,11 +180,17 @@ mapa_frames()                # lista de filas como la tabla anterior
 
 La memoria se crea con `Memoria(log, ic, procesos)` (`procesos` es el diccionario `pid -> PCB`). La memoria **no cambia el estado de los procesos ni cuenta el tiempo de carga**: ante un `PAGE_FAULT` el manejador del núcleo pasa el proceso a BLOQUEADO y el reloj levanta `IO_COMPLETE` a los `costo de carga` ticks.
 
+**Páginas en tránsito (bloqueo de frames).** La página que se asigna en un fallo queda protegida frente a los *demás* procesos hasta que su dueño la usa por primera vez (como el *lock bit* de un SO real). Sin esto, con pocos frames y varios procesos, cada proceso le quitaba la página al anterior antes de que la usara y la simulación no terminaba nunca (thrashing sin salida, llegaba a `LIMITE`). Reglas:
+
+- Si todos los frames de usuario tienen páginas protegidas, el proceso que falla no recibe frame: se registra `SIN_FRAME`, queda BLOQUEADO el tiempo de una carga y vuelve a intentar.
+- La protección no cuenta si el dueño está SUSPENDIDO (un `STOP` sin `CONT` no debe retener frames) ni si lleva más de `costo_carga + 2 × procesos + 2` ticks sin usarla (así un proceso largo que SJF o SRTF nunca elige no bloquea a los demás).
+- Con memoria suficiente nada cambia: solo actúa cuando hay que reemplazar.
+
 ## 7. Log estructurado
 
 Cada paso es un `Evento` con: `n`, `tick`, `componente`, `mensaje`, `evento` (tipo), `pid`, `antes`, `despues` y `datos`. La línea de texto se genera a partir del evento: `[#007 t=012] SCHED  P3 pasa de EJECUCION a LISTO`.
 
-Tipos de evento (lista inicial; se puede ampliar por Pull Request si hace falta): `INT_ENCOLADA`, `INT_ATENDIDA`, `INT_SIN_MANEJADOR`, `INT_IGNORADA`, `INT_DESCARTADA`, `CAMBIO_ESTADO`, `ES_COMPLETADA_SUSPENDIDO`, `SCHED_ENCOLAR`, `SCHED_SELECCION`, `SCHED_EXPROPIACION`, `CAMBIO_CONTEXTO`, `TICK`, `FRAME_ASIGNADO`, `FRAME_LIBERADO`, `REEMPLAZO_PAGINA`.
+Tipos de evento (lista inicial; se puede ampliar por Pull Request si hace falta): `INT_ENCOLADA`, `INT_ATENDIDA`, `INT_SIN_MANEJADOR`, `INT_IGNORADA`, `INT_DESCARTADA`, `CAMBIO_ESTADO`, `ES_COMPLETADA_SUSPENDIDO`, `SCHED_ENCOLAR`, `SCHED_SELECCION`, `SCHED_EXPROPIACION`, `CAMBIO_CONTEXTO`, `TICK`, `FRAME_ASIGNADO`, `FRAME_LIBERADO`, `REEMPLAZO_PAGINA`, `SIN_FRAME`.
 
 `TICK` es una foto que deja el reloj en cada tick (`pid` = proceso en CPU, o `None`; `datos`: `listos`, en el orden de la cola del scheduler, y `bloqueados` y `suspendidos`, por pid) y es la base de la línea de tiempo. `INT_IGNORADA` se registra cuando llega una interrupción que ya no aplica (por ejemplo un `TIMER` de un proceso que ya no está en la CPU); `INT_DESCARTADA`, cuando `KILL` retira interrupciones pendientes de un proceso.
 
@@ -191,7 +206,9 @@ Vistas obligatorias, actualizadas en tiempo real:
 4. **Métricas** y contador de cambios de contexto.
 5. **Log** paso a paso.
 
-Controles: elegir algoritmo, quantum, `N`, `T`, reemplazo y escenario; iniciar, pausar, paso a paso y velocidad. Tecnología: **Tkinter** (acordado).
+Controles: elegir escenario, algoritmo (con la casilla *Modo expropiativo (SRTF)* para SJF), quantum, costo de carga, `N`, `T`, `K` y reemplazo; iniciar, pausar, paso a paso, reiniciar y velocidad; agregar procesos en vivo, quitarlos y guardar el escenario en JSON. La línea de tiempo marca las expropiaciones de SRTF y la tabla de PCB muestra la prioridad por ingreso a listos. Tecnología: **Tkinter** (acordado).
+
+Implementación (`src/ui/`): `controlador.py` (`SimulacionEnVivo`) arma la simulación con las mismas piezas que `ejecutar_escenario` y la avanza de a un tick con `paso()`, sin depender de Tkinter (se prueba sin pantalla y da exactamente los mismos resultados que correr el escenario entero). `app.py` es la ventana y `vistas/` tiene un archivo por panel. Cómo se usa: [manual_de_uso.md](manual_de_uso.md).
 
 ## 9. Métricas
 
@@ -199,17 +216,17 @@ Por proceso: tiempo de espera, de retorno y de respuesta. Globales: promedios, u
 
 ## 10. Configuración y escenarios
 
-Parámetros: algoritmo de planificación, quantum, `N`, `T`, `K`, reemplazo, costo de carga de página y número de CPUs (1, acordado por ahora; la CPU debe ser un objeto para poder sumar más sin reescribir). Escenario: lista de procesos (`pid`, llegada, ráfaga, prioridad, páginas, eventos de E/S, instrucción de error opcional) y señales programadas. Formato: **JSON** (acordado). Implementado en `src/scenarios/`; el formato completo y las validaciones están en [escenarios.md](escenarios.md).
+Parámetros: algoritmo de planificación (y `expropiativo` para SJF), quantum, `N`, `T`, `K`, reemplazo, costo de carga de página y número de CPUs (1, acordado por ahora; la CPU debe ser un objeto para poder sumar más sin reescribir). Escenario: lista de procesos (`pid`, llegada, ráfaga, prioridad, páginas, eventos de E/S, instrucción de error opcional) y señales programadas. Formato: **JSON** (acordado). Implementado en `src/scenarios/`; el formato completo y las validaciones están en [escenarios.md](escenarios.md).
 
 ## 11. Matriz de pruebas
 
-`docs/combinaciones.md` se **genera** con `python src/generar_matriz.py` (no se edita a mano): para cada combinación (algoritmo x quantum x memoria x reemplazo x escenario) anotar qué cambia en tiempos, estados, fallos de página y cambios de contexto. Cada integrante debe poder explicarla.
+`docs/combinaciones.md` se **genera** con `python src/generar_matriz.py` (no se edita a mano): para cada combinación (algoritmo —FCFS, SJF, SRTF, RR— x quantum x memoria x reemplazo x escenario) anotar qué cambia en tiempos, estados, fallos de página y cambios de contexto. Cada integrante debe poder explicarla.
 
 ## 12. Entregables
 
-- `README.md` con cómo instalar y ejecutar paso a paso.
-- Manual de uso (documento adjunto).
-- Programa que corra con una sola instrucción documentada.
+- `README.md` con cómo instalar y ejecutar paso a paso. **Hecho.**
+- Manual de uso (documento adjunto): [manual_de_uso.md](manual_de_uso.md) y su [PDF](manual/manual_de_uso.pdf). **Hecho.**
+- Programa que corra con una sola instrucción documentada: `python src/interfaz.py`. **Hecho.**
 
 ## 13. Convenciones de trabajo
 
@@ -221,7 +238,9 @@ Parámetros: algoritmo de planificación, quantum, `N`, `T`, `K`, reemplazo, cos
 ## 14. Decisiones tomadas
 
 - [x] Prioridades de las interrupciones: las de la sección 4
-- [x] SJF no expropiativo (SRTF opcional si sobra tiempo)
+- [x] SJF no expropiativo por defecto; SRTF (SJF expropiativo) implementado como opción (`expropiativo`)
+- [x] Desempate de SJF no expropiativo: prioridad por orden de ingreso a la cola de listos
+- [x] Páginas en tránsito protegidas hasta su primer uso, con plazo (evita el thrashing sin salida)
 - [x] `N` = 16, `T` = 4, `K` = 2 y costo de carga de página = 2 ticks
 - [x] Reemplazo de páginas: FIFO y LRU
 - [x] Estado SUSPENDIDO para STOP/CONT

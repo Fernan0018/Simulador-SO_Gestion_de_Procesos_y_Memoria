@@ -12,7 +12,7 @@ python src/simular.py escenarios/basico.json --exportar salida.json # métricas 
 python src/generar_matriz.py                                       # regenera docs/combinaciones.md
 ```
 
-Opciones de `simular.py` (pisan lo que diga el archivo): `--algoritmo`, `--quantum`, `--frames`, `--tamano-frame`, `--frames-so`, `--reemplazo`, `--costo-carga`, `--max-ticks`, `--log`, `--sin-linea-tiempo`, `--exportar`.
+Opciones de `simular.py` (pisan lo que diga el archivo): `--algoritmo` (`FCFS`, `SJF`, `SRTF`, `RR`; `SRTF` = SJF expropiativo), `--expropiativo` / `--no-expropiativo` (solo SJF), `--quantum`, `--frames`, `--tamano-frame`, `--frames-so`, `--reemplazo`, `--costo-carga`, `--max-ticks`, `--log`, `--sin-linea-tiempo`, `--exportar`.
 
 Desde código:
 
@@ -61,6 +61,7 @@ Solo `procesos` es obligatorio. Todo lo demás toma los valores acordados (secci
 | Clave | Valores | Por defecto | Nota |
 |-------|---------|-------------|------|
 | `algoritmo` | `FCFS`, `SJF`, `RR` | `FCFS` | |
+| `expropiativo` | `true`, `false` | `false` | Solo SJF: `true` = SRTF (desaloja al proceso en CPU si llega uno con ráfaga restante estrictamente menor). En FCFS y RR se ignora |
 | `quantum` | entero >= 1 | `2` en RR | Solo RR; en FCFS y SJF se ignora |
 | `memoria.frames` (N) | entero > `frames_so` | `16` | Frames físicos totales |
 | `memoria.tamano_frame` (T) | entero >= 1 | `4` | El frame `i` cubre `[i*T, (i+1)*T - 1]` |
@@ -89,7 +90,7 @@ Solo `procesos` es obligatorio. Todo lo demás toma los valores acordados (secci
 
 ### Matriz (opcional)
 
-Rejilla propia del escenario para `generar_matriz.py`: `algoritmos`, `quantums` (para RR), `frames` y `reemplazos`. Lo que falte usa la rejilla por defecto: FCFS, SJF y RR con quantum 2 y 4; la N del escenario; FIFO y LRU.
+Rejilla propia del escenario para `generar_matriz.py`: `algoritmos`, `quantums` (para RR), `frames` y `reemplazos`. En `algoritmos` se puede usar `SRTF` (SJF expropiativo). Lo que falte usa la rejilla por defecto: FCFS, SJF, SRTF y RR con quantum 2 y 4; la N del escenario; FIFO y LRU.
 
 ### Validación
 
@@ -111,6 +112,7 @@ El cargador rechaza con un mensaje que indica la ruta exacta del problema (por e
 | `error_div_cero.json` | Un proceso termina por `DIV_ZERO`; su memoria se libera |
 | `memoria_justa.json` | Presión de memoria con referencias propias: fallos, reemplazos, FIFO vs LRU |
 | `belady.json` | 1 proceso con 12 referencias: FIFO empeora de 9 a 10 fallos al pasar de N=5 a N=6; LRU mejora de 10 a 8 |
+| `srtf_clasico.json` | Caso clásico de SJF expropiativo (SRTF): P3 desaloja a P1 y luego a P2. Con SRTF, espera promedio 4.25 y 9 cambios de contexto (2 expropiaciones); con SJF normal, 6.25 y 6 |
 
 ## 4. Métricas (`src/metrics/`)
 
@@ -157,3 +159,4 @@ Para soportar los escenarios fue necesario tocar el núcleo de forma mínima y c
 - `PCB` (`processes/pcb.py`): dos campos opcionales, `referencias` (lista vacía por defecto) y `error_en` (`None` por defecto).
 - `Sistema.pagina_de` (`kernel/sistema.py`): usa `pcb.referencias` si existe; si no, mantiene la regla cíclica. Es el punto que `arquitectura.md` §3.1 ya dejaba preparado.
 - `Reloj._trabajar_cpu` (`kernel/clock.py`): si `pcb.error_en` coincide con los ticks consumidos, levanta `DIV_ZERO`.
+- `Configuracion` (`scenarios/config.py`): campo `expropiativo` (solo SJF) para SRTF; `crear_scheduler` lo pasa a `SchedulerSJF` y `crear_memoria` pasa `costo_carga` a la memoria (plazo de las páginas en tránsito).
