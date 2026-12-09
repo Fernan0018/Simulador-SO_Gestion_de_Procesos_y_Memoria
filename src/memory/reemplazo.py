@@ -1,6 +1,6 @@
 """Políticas de reemplazo de páginas (FIFO y LRU)."""
 from collections import OrderedDict
-from typing import Optional
+from typing import Iterable, Optional
 
 
 class PoliticaReemplazo:
@@ -28,9 +28,12 @@ class PoliticaReemplazo:
         """Elimina un frame del seguimiento cuando se libera."""
         self._orden.pop(frame, None)
 
-    def elegir_victima(self) -> Optional[int]:
-        """Devuelve el número de frame víctima según FIFO o LRU (sin quitarlo aún)."""
-        if not self._orden:
-            return None
+    def elegir_victima(self, excluir: Iterable[int] = ()) -> Optional[int]:
+        """Devuelve el número de frame víctima según FIFO o LRU (sin quitarlo aún).
+
+        `excluir`: frames que no se pueden reemplazar (páginas bloqueadas mientras se
+        cargan). Devuelve None si no queda ningún candidato.
+        """
+        excluir = set(excluir)
         # El primero del OrderedDict es siempre el más antiguo (FIFO) o el menos usado (LRU)
-        return next(iter(self._orden))
+        return next((f for f in self._orden if f not in excluir), None)
