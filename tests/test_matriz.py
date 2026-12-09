@@ -19,10 +19,17 @@ class TestMatriz(unittest.TestCase):
     def test_rejilla_por_defecto(self):
         e = escenario_desde_dict({"procesos": [{"pid": 1, "llegada": 0, "rafaga": 3}]})
         combos = combinaciones(e)
-        # FCFS, SJF, RR q=2, RR q=4  x  N=16  x  FIFO, LRU
-        self.assertEqual(len(combos), 8)
-        self.assertEqual({(c.algoritmo, c.quantum) for c in combos},
-                         {("FCFS", None), ("SJF", None), ("RR", 2), ("RR", 4)})
+        # FCFS, SJF, SRTF, RR q=2, RR q=4  x  N=16  x  FIFO, LRU
+        self.assertEqual(len(combos), 10)
+        self.assertEqual({(c.algoritmo, c.quantum, c.expropiativo) for c in combos},
+                         {("FCFS", None, False), ("SJF", None, False), ("SJF", None, True),
+                          ("RR", 2, False), ("RR", 4, False)})
+
+    def test_srtf_en_la_rejilla_propia(self):
+        e = escenario_desde_dict({"procesos": [{"pid": 1, "llegada": 0, "rafaga": 3}],
+                                  "matriz": {"algoritmos": ["srtf"], "reemplazos": ["FIFO"]}})
+        (c,) = combinaciones(e)
+        self.assertEqual((c.algoritmo, c.expropiativo, c.nombre_algoritmo), ("SJF", True, "SRTF"))
 
     def test_rejilla_propia_del_escenario(self):
         e = escenario_desde_dict({

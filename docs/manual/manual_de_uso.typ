@@ -192,7 +192,7 @@ Cuando la simulación termina, *Iniciar* y *Paso* se desactivan. Para volver a v
       table.header[Opción][Valores y efecto],
       [*Escenario*], [Los archivos de `escenarios/`, o cualquier `.json` con *Abrir…*. Carga procesos, señales y configuración, y reinicia.],
       [*Algoritmo*], [FCFS, SJF o RR: política de planificación de la CPU. En SJF, a igual ráfaga restante gana el que entró antes a listos (columna *Prio.* del PCB).],
-      [*Modo expropiativo (SRTF)*], [Solo con SJF. Si llega a LISTO un proceso con ráfaga restante _estrictamente menor_ que la del que está en CPU, este se expropia y vuelve a LISTO. Con FCFS y RR se desactiva.],
+      [*Modo expropiativo (SRTF)*], [Solo con SJF. Si llega a LISTO un proceso con ráfaga restante _estrictamente menor_ que la del que está en CPU, este se expropia y vuelve a LISTO. Con FCFS y RR se desactiva. En el JSON es `"expropiativo": true`.],
       [*Quantum*], [Entero ≥ 1, solo RR. Ticks seguidos en la CPU antes del `TIMER`. Con FCFS y SJF se desactiva. Vacío = 2.],
       [*Carga pág.*], [Entero ≥ 1. Ticks que tarda en cargarse una página tras un fallo; mientras tanto el proceso está BLOQUEADO.],
       [*N*], [Entero ≥ 2. Número total de frames de la memoria física.],
@@ -243,7 +243,7 @@ La sección *\/\/ PROCESOS* del panel de configuración permite cambiar los proc
 
 *− Quitar* elige un proceso de la lista y lo saca del escenario junto con sus señales. Como cambia todo lo que ya pasó, la simulación vuelve al tick 0. El escenario debe conservar al menos un proceso.
 
-*Guardar…* guarda el escenario como archivo JSON, con los procesos actuales y la configuración que está corriendo. Así los cambios no se pierden y el archivo se puede volver a abrir con *Abrir…*. Mientras haya cambios sin guardar, la barra superior muestra `· modificado` junto al nombre del escenario. *Reiniciar* y *Aplicar y reiniciar* conservan los procesos agregados. El modo expropiativo (SRTF) no se guarda en el archivo, porque el formato de los escenarios todavía no lo admite: al volver a abrirlo hay que marcarlo de nuevo (la interfaz lo avisa al guardar).
+*Guardar…* guarda el escenario como archivo JSON, con los procesos actuales y la configuración que está corriendo. Así los cambios no se pierden y el archivo se puede volver a abrir con *Abrir…*. Mientras haya cambios sin guardar, la barra superior muestra `· modificado` junto al nombre del escenario. *Reiniciar* y *Aplicar y reiniciar* conservan los procesos agregados. El modo expropiativo (SRTF) también se guarda (`"expropiativo": true` en la configuración del archivo).
 
 // ---------------------------------------------------------------- 7b
 = CPU y colas
@@ -387,6 +387,7 @@ Un escenario es un archivo JSON con los procesos, las señales programadas y la 
   [`es_y_senales.json`], [E/S, y las señales `STOP`, `CONT` y `KILL`.], [RR q = 3, N = 16, FIFO],
   [`memoria_justa.json`], [Tres procesos con referencias de página propias. Con pocos frames hay reemplazos.], [RR q = 3, N = 16, FIFO],
   [`belady.json`], [La anomalía de Belady con FIFO.], [FCFS, N = 5, FIFO],
+  [`srtf_clasico.json`], [El caso clásico de SJF expropiativo (SRTF): expropiaciones en los ticks 4 y 7.], [SJF expropiativo, N = 16, FIFO],
   [`error_div_cero.json`], [Un proceso termina por división entre cero y los demás siguen.], [FCFS, N = 16, FIFO],
 )
 
@@ -433,34 +434,21 @@ Sigue el filtro *MEMORIA* del log para ver qué página sale en cada reemplazo.
   table.header[N][FIFO: fallos / tiempo total][LRU: fallos / tiempo total],
   [16], [9 / 36], [9 / 36],
   [8], [21 / 48], [20 / 47],
-  [6], [27 / 55], [29 / 59],
+  [6], [27 / 55], [27 / 55],
 )
-Con memoria suficiente, la política de reemplazo no importa. Con poca memoria, cada fallo bloquea al proceso y el tiempo total crece.
+Con memoria suficiente, la política de reemplazo no importa. Con poca memoria, cada fallo bloquea al proceso y el tiempo total crece. Una página recién cargada queda protegida hasta que su proceso la usa, así que los procesos no se roban las páginas entre sí y la simulación siempre avanza (en el log aparece `SIN_FRAME` cuando un proceso tiene que esperar a que se libere un frame).
 
 == E. SJF expropiativo (SRTF)
 
-Guarda este escenario como `srtf_clasico.json` y ábrelo con *Abrir…*:
+Elige `srtf_clasico.json`, que ya viene con SJF expropiativo marcado (el caso clásico de clase: P1 llega en 0 con ráfaga 7, P2 en 2 con ráfaga 4, P3 en 4 con ráfaga 1 y P4 en 5 con ráfaga 4).
 
-```json
-{
-  "nombre": "SRTF clásico",
-  "configuracion": {"algoritmo": "SJF"},
-  "procesos": [
-    {"pid": 1, "llegada": 0, "rafaga": 7, "paginas": 1},
-    {"pid": 2, "llegada": 2, "rafaga": 4, "paginas": 1},
-    {"pid": 3, "llegada": 4, "rafaga": 1, "paginas": 1},
-    {"pid": 4, "llegada": 5, "rafaga": 4, "paginas": 1}
-  ]
-}
-```
-
-+ Corre con SJF normal: espera promedio *6.25* y *6* cambios de contexto.
-+ Marca *Modo expropiativo (SRTF)*, pulsa *APLICAR Y REINICIAR* e *Iniciar*. La espera baja a *4.25*, la respuesta promedio a *1.25* y los cambios de contexto suben a *9*, de los cuales *2* son expropiaciones.
++ Desmarca *Modo expropiativo (SRTF)*, pulsa *APLICAR Y REINICIAR* e *Iniciar*: con SJF normal la espera promedio es *6.25* y hay *6* cambios de contexto.
++ Vuelve a marcar la casilla, aplica e inicia. La espera baja a *4.25*, la respuesta promedio a *1.25* y los cambios de contexto suben a *9*, de los cuales *2* son expropiaciones.
 + En la línea de tiempo, las marcas de los ticks 4 y 7 son las expropiaciones: P3 (ráfaga 1) le quita la CPU a P1 y luego P3 se la quita a P2. P1 queda partido en varios bloques de ejecución; por eso con SRTF la espera y la respuesta de un proceso ya no coinciden.
 
 #captura("linea_tiempo_srtf.png", [SRTF: expropiaciones marcadas en la esquina de la fila CPU (ticks 4 y 7).])
 
-Las cifras incluyen los fallos de página iniciales (cada proceso carga su página al empezar), por eso difieren un poco del ejercicio de clase sin memoria.
+Las cifras incluyen los fallos de página iniciales (cada proceso carga su página al empezar), por eso difieren un poco del ejercicio de clase sin memoria (espera 3.0 y 5 cambios).
 
 // ---------------------------------------------------------------- 15
 = Uso por consola
@@ -472,6 +460,7 @@ Además de la interfaz, el simulador se puede usar desde la terminal:
   [`python src/simular.py escenarios/basico.json`], [Corre un escenario completo y muestra la línea de tiempo, la tabla de procesos y las métricas.],
   [`python src/simular.py ... --algoritmo RR --quantum 3 --frames 8 --reemplazo LRU`], [Lo mismo, cambiando la configuración del archivo.],
   [`python src/simular.py ... --log`], [Muestra además el log paso a paso.],
+  [`python src/simular.py ... --algoritmo SRTF`], [SJF expropiativo. Con `--no-expropiativo` vuelve a SJF normal.],
   [`python src/simular.py ... --exportar salida.json`], [Guarda las métricas en un archivo JSON.],
   [`python src/generar_matriz.py`], [Corre todas las combinaciones (algoritmo × quantum × memoria × reemplazo) y regenera `docs/combinaciones.md`.],
   [`python src/demo_reloj.py`], [Demo del núcleo por consola.],
@@ -491,6 +480,6 @@ También se puede correr en *Google Colab* con el cuaderno `notebooks/Simulador_
   [La ventana se ve borrosa en Windows], [La interfaz ya pide nitidez para pantallas escaladas. Si persiste, revisa la escala de pantalla en la configuración de Windows.],
   [Los paneles se ven apretados], [Maximiza la ventana o usa una resolución de al menos 1366 × 768. Las tablas y la línea de tiempo tienen barras de desplazamiento.],
   [El estado dice ESTANCADA], [Un proceso quedó suspendido con `STOP` sin un `CONT` posterior, así que nada más puede pasar. Agrega la señal `CONT` al escenario.],
-  [El estado dice LÍMITE DE TICKS ALCANZADO], [La simulación no terminó en `max_ticks`. Pasa, por ejemplo, con muy pocos frames para muchos procesos: los procesos se quitan las páginas entre sí y casi no avanzan. Aumenta N o reduce los procesos.],
+  [El estado dice LÍMITE DE TICKS ALCANZADO], [La simulación no terminó en `max_ticks` (por defecto 10 000). Con los escenarios normales no debería pasar; si tu escenario es muy largo, sube `max_ticks` en su configuración.],
   [Va más lento que la velocidad elegida], [Con cientos de procesos, cada tick tarda más en dibujarse. Hasta unos 50 procesos va fluido a la velocidad máxima.],
 )

@@ -70,10 +70,10 @@ def _requerida(d: dict, clave: str, ruta: str):
 # --- configuración -------------------------------------------------------------
 
 def _configuracion(d, ruta: str) -> Configuracion:
-    d = _estricto(d, {"algoritmo", "quantum", "memoria", "cpus", "max_ticks"}, ruta)
+    d = _estricto(d, {"algoritmo", "quantum", "expropiativo", "memoria", "cpus", "max_ticks"}, ruta)
     mem = _estricto(d.get("memoria", {}), {"frames", "tamano_frame", "frames_so",
                                            "reemplazo", "costo_carga"}, f"{ruta}.memoria")
-    campos = {k: d[k] for k in ("algoritmo", "quantum", "cpus", "max_ticks") if k in d}
+    campos = {k: d[k] for k in ("algoritmo", "quantum", "expropiativo", "cpus", "max_ticks") if k in d}
     campos.update(mem)
     try:
         return Configuracion(**campos)
@@ -151,7 +151,7 @@ def _matriz(d, ruta: str) -> Dict[str, list]:
             raise EscenarioInvalido(f"{ruta}.{clave}: no puede estar vacía")
         if clave == "algoritmos":
             valores = [str(v).upper() for v in valores]
-            malos = [v for v in valores if v not in ALGORITMOS]
+            malos = [v for v in valores if v not in ALGORITMOS + ("SRTF",)]
         elif clave == "reemplazos":
             valores = [str(v).upper() for v in valores]
             malos = [v for v in valores if v not in REEMPLAZOS]

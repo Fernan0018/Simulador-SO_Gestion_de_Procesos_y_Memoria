@@ -31,17 +31,11 @@ NOMBRES_CAMPOS = {"quantum": "Quantum", "frames": "N (frames)", "tamano_frame": 
                   "frames_so": "K (frames del SO)", "costo_carga": "Carga de página"}
 
 
-def expropiativo_desde_formulario(valores: Dict[str, str]) -> bool:
-    """SJF expropiativo (SRTF): solo cuenta si el algoritmo elegido es SJF."""
-    return (str(valores.get("algoritmo", "")).strip().upper() == "SJF"
-            and bool(valores.get("expropiativo", False)))
-
-
 def configuracion_desde_formulario(base: Configuracion, valores: Dict[str, str]) -> Configuracion:
     """Convierte lo que escribió el usuario (texto) en una `Configuracion` validada.
 
-    `valores` puede traer `algoritmo`, `reemplazo` y los campos de `CAMPOS_ENTEROS`
-    como texto. Lanza `ConfiguracionInvalida` con un mensaje claro si algo no sirve.
+    `valores` puede traer `algoritmo`, `reemplazo`, `expropiativo` (bool, solo cuenta
+    con SJF) y los campos de `CAMPOS_ENTEROS` como texto. Lanza `ConfiguracionInvalida` con un mensaje claro si algo no sirve.
     """
     cambios = {}
     for campo, valor in valores.items():
@@ -59,6 +53,8 @@ def configuracion_desde_formulario(base: Configuracion, valores: Dict[str, str])
                     f"{NOMBRES_CAMPOS[campo]} debe ser un número entero (recibido: {texto!r})") from None
         elif campo in ("algoritmo", "reemplazo"):
             cambios[campo] = str(valor).strip().upper()
+        elif campo == "expropiativo":
+            cambios[campo] = bool(valor)
     return base.con(**cambios)
 
 
@@ -144,32 +140,19 @@ def escenario_a_dict(e: Escenario) -> dict:
 class SimulacionEnVivo:
     """Una simulación que la interfaz avanza de a un tick."""
 
-    def __init__(self, escenario: Escenario, configuracion: Optional[Configuracion] = None,
-                 expropiativo: bool = False):
+    def __init__(self, escenario: Escenario, configuracion: Optional[Configuracion] = None):
         self.escenario = escenario
-        self.expropiativo = False
-        self.reiniciar(configuracion or escenario.configuracion, expropiativo=expropiativo)
+        self.reiniciar(configuracion or escenario.configuracion)
 
     # --- ciclo de vida ------------------------------------------------------
 
     def reiniciar(self, configuracion: Optional[Configuracion] = None,
-                  escenario: Optional[Escenario] = None,
-                  expropiativo: Optional[bool] = None) -> None:
-        """Vuelve al tick 0 (con otra configuración o escenario, si se pasan).
-
-        `expropiativo` activa SJF expropiativo (SRTF); solo tiene efecto con SJF. Si no
-        se pasa, se mantiene el modo actual (al cambiar de escenario vuelve a False,
-        porque el formato JSON de los escenarios todavía no lo guarda).
-        """
+                  escenario: Optional[Escenario] = None) -> None:
+        """Vuelve al tick 0 (con otra configuración o escenario, si se pasan)."""
         if escenario is not None:
             self.escenario = escenario
             configuracion = configuracion or escenario.configuracion
-            if expropiativo is None:
-                expropiativo = False
         self.config: Configuracion = configuracion or self.config
-        if expropiativo is not None:
-            self.expropiativo = bool(expropiativo)
-        self.expropiativo = self.expropiativo and self.config.algoritmo == "SJF"
         self.expropiaciones = 0
         self.ultima_expropiacion: Optional[Evento] = None
         self._expropiados_por_tick: Dict[int, List[int]] = {}
@@ -184,8 +167,7 @@ class SimulacionEnVivo:
                                dispatcher=Dispatcher(self.log),
                                crear_memoria=crear_memoria(self.config),
                                costo_carga=self.config.costo_carga,
-                               log=self.log,
-                               expropiativo=self.expropiativo)
+                               log=self.log)
         for s in self.escenario.senales:
             self.reloj.programar(s.tick, IntType.SIGNAL, pid=s.pid, senal=s.senal)
         self.razon: Optional[str] = None        # TERMINADO | ESTANCADO | LIMITE
@@ -307,6 +289,11 @@ class SimulacionEnVivo:
                     rafaga_restante=pcb.rafaga_restante,
                     pagina=s.pagina_de(pcb))
         return info
+
+    @property
+    def expropiativo(self) -> bool:
+        """SJF expropiativo (SRTF), tomado de la configuración."""
+        return self.config.expropiativo
 
     def nombre_algoritmo(self) -> str:
         return "SJF · SRTF" if self.expropiativo else self.config.algoritmo

@@ -1,0 +1,12 @@
+{
+  "nombre": "SRTF clásico: SJF expropiativo",
+  "descripcion": "Caso clásico de clase para SJF expropiativo (SRTF): P3 (ráfaga 1) desaloja a P1 y luego a P2. Marca o desmarca el modo expropiativo para comparar con SJF normal.",
+  "configuracion": {"algoritmo": "SJF", "expropiativo": true},
+  "procesos": [
+    {"pid": 1, "llegada": 0, "rafaga": 7, "paginas": 1},
+    {"pid": 2, "llegada": 2, "rafaga": 4, "paginas": 1},
+    {"pid": 3, "llegada": 4, "rafaga": 1, "paginas": 1},
+    {"pid": 4, "llegada": 5, "rafaga": 4, "paginas": 1}
+  ],
+  "matriz": {"algoritmos": ["FCFS", "SJF", "SRTF", "RR"], "quantums": [2], "frames": [16], "reemplazos": ["FIFO"]}
+}

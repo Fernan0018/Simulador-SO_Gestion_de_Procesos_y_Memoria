@@ -50,6 +50,38 @@ class TestConfiguracion(unittest.TestCase):
                 Configuracion(**kw)
 
 
+class TestExpropiativo(unittest.TestCase):
+    """SJF expropiativo (SRTF) como parte de la configuración."""
+
+    def test_solo_aplica_a_sjf(self):
+        self.assertTrue(Configuracion(algoritmo="SJF", expropiativo=True).expropiativo)
+        self.assertFalse(Configuracion(algoritmo="RR", expropiativo=True).expropiativo)
+        self.assertFalse(Configuracion(algoritmo="FCFS", expropiativo=True).expropiativo)
+        self.assertEqual(Configuracion(algoritmo="SJF", expropiativo=True).nombre_algoritmo, "SRTF")
+        with self.assertRaises(ConfiguracionInvalida):
+            Configuracion(algoritmo="SJF", expropiativo="si")
+
+    def test_json_ida_y_vuelta(self):
+        e = escenario_desde_dict({"configuracion": {"algoritmo": "SJF", "expropiativo": True},
+                                  "procesos": [{"pid": 1, "llegada": 0, "rafaga": 3}]})
+        self.assertTrue(e.configuracion.expropiativo)
+        self.assertTrue(e.configuracion.como_dict()["expropiativo"])
+        self.assertNotIn("expropiativo", e.configuracion.con(algoritmo="RR").como_dict())
+
+    def test_ejecutar_con_srtf_expropia(self):
+        e = escenario_desde_dict({"configuracion": {"algoritmo": "SJF", "expropiativo": True},
+                                  "procesos": [{"pid": 1, "llegada": 0, "rafaga": 7},
+                                               {"pid": 2, "llegada": 2, "rafaga": 4},
+                                               {"pid": 3, "llegada": 4, "rafaga": 1},
+                                               {"pid": 4, "llegada": 5, "rafaga": 4}]})
+        r = ejecutar_escenario(e)
+        self.assertEqual(r.razon, "TERMINADO")
+        exp = [x for x in r.log.entries if x.evento == "SCHED_EXPROPIACION"]
+        self.assertEqual(len(exp), 2)
+        sin = ejecutar_escenario(e, expropiativo=False)
+        self.assertFalse(any(x.evento == "SCHED_EXPROPIACION" for x in sin.log.entries))
+
+
 class TestCargador(unittest.TestCase):
     def assertInvalido(self, datos, fragmento):
         with self.assertRaises(EscenarioInvalido) as cm:
@@ -226,3 +258,21 @@ class TestEjecucion(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestSimularConsola(unittest.TestCase):
+    def correr(self, *args):
+        import contextlib, io
+        import simular
+        salida = io.StringIO()
+        with contextlib.redirect_stdout(salida):
+            codigo = simular.main([str(RAIZ / "escenarios" / "srtf_clasico.json"), "--sin-linea-tiempo",
+                                   *args])
+        self.assertEqual(codigo, 0)
+        return next(l for l in salida.getvalue().splitlines() if l.startswith("Configuración"))
+
+    def test_srtf_desde_la_consola(self):
+        self.assertIn("SRTF", self.correr())                       # lo trae el escenario
+        self.assertIn("SJF |", self.correr("--no-expropiativo"))
+        self.assertIn("RR q=2", self.correr("--algoritmo", "RR"))
+        self.assertIn("SRTF", self.correr("--algoritmo", "srtf"))

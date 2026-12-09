@@ -79,7 +79,8 @@ Paginación con mapa de frames y reemplazo FIFO / LRU. Se crea con `Memoria(log,
   self.ic.raise_int(tick, IntType.PAGE_FAULT, pid=pid, pagina=pagina)
   ```
 
-- Cuando el proceso vuelve a la CPU después de la carga, su acceso a esa página debe dar `True`.
+- Cuando el proceso vuelve a la CPU después de la carga, su acceso a esa página debe dar `True`. Para garantizarlo, la página asignada queda **protegida frente a los demás procesos** hasta que su dueño la usa (salvo que el dueño esté SUSPENDIDO o que pase el plazo `plazo_bloqueo()` = `costo_carga + 2 × procesos + 2` ticks). Si todos los frames están protegidos, `acceder` registra `SIN_FRAME`, levanta igual `PAGE_FAULT` sin asignar frame y devuelve `False`: el proceso espera una carga y reintenta. Ver arquitectura.md §6.
+- `Memoria(..., costo_carga=2)`: recibe el costo de carga para calcular ese plazo (`scenarios.config.crear_memoria` lo pasa).
 
 **Lo que NO hace la memoria**: no cambia el estado del proceso y no cuenta el tiempo de carga. Ante `PAGE_FAULT`, el núcleo pasa el proceso a BLOQUEADO y el reloj levanta `IO_COMPLETE` a los 2 ticks (costo de carga configurable).
 
@@ -95,7 +96,7 @@ Paginación con mapa de frames y reemplazo FIFO / LRU. Se crea con `Memoria(log,
 | `pagina` | Número de página, o `None` |
 | `estado` | `Estado.value` del proceso dueño, o `None` |
 
-**Qué página usa cada tick**: por ahora el núcleo usa la página `consumido % paginas` (recorre las páginas del proceso en ciclo). Cuando los escenarios definan una secuencia de referencias, se cambia solo `Sistema.pagina_de()`. Para probar con la secuencia de 13 referencias de las diapositivas, llama a `acceder` directamente en un test, sin el reloj.
+**Qué página usa cada tick**: si el escenario define `referencias` para el proceso, `Sistema.pagina_de()` usa esa secuencia (en ciclo); si no, la página `consumido % paginas` (recorre las páginas del proceso en ciclo). Para probar con la secuencia de 13 referencias de las diapositivas, llama a `acceder` directamente en un test, sin el reloj.
 
 ## 5. Cómo conectar y probar tu módulo
 
@@ -130,6 +131,6 @@ print(reloj.ejecutar())   # TERMINADO, ESTANCADO o LIMITE
 | Núcleo | `INT_ENCOLADA`, `INT_ATENDIDA`, `INT_SIN_MANEJADOR`, `INT_IGNORADA`, `INT_DESCARTADA`, `CAMBIO_ESTADO`, `ES_COMPLETADA_SUSPENDIDO`, `TICK` |
 | Scheduler | `SCHED_ENCOLAR`, `SCHED_SELECCION`, `SCHED_EXPROPIACION` |
 | Dispatcher | `CAMBIO_CONTEXTO` |
-| Memoria | `FRAME_ASIGNADO`, `FRAME_LIBERADO`, `REEMPLAZO_PAGINA` |
+| Memoria | `FRAME_ASIGNADO`, `FRAME_LIBERADO`, `REEMPLAZO_PAGINA`, `SIN_FRAME` |
 
 Si necesitas cambiar una firma de este documento, se hace por Pull Request y se avisa al grupo, porque el núcleo y los demás módulos dependen de ella.

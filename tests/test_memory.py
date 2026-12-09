@@ -132,3 +132,67 @@ class TestMemoria(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class TestPaginasEnTransito(unittest.TestCase):
+    """Una página recién cargada no se le quita a su dueño antes de que la use
+    (antes, con pocos frames y varios procesos, la simulación no terminaba nunca)."""
+
+    def setUp(self):
+        self.log = TransactionLog(echo=False)
+        self.ic = InterruptController(self.log)
+        self.p = {pid: PCB(pid=pid, llegada=0, rafaga_cpu=6, paginas=2) for pid in (1, 2, 3)}
+
+    def mem(self, frames_usuario=1):
+        return Memoria(self.log, self.ic, self.p, num_frames=frames_usuario + 1, tamano_frame=4,
+                       frames_so=1, algoritmo="FIFO", costo_carga=2)
+
+    def test_otro_proceso_no_roba_la_pagina_en_carga(self):
+        mem = self.mem()
+        self.assertFalse(mem.acceder(1, 1, 0))          # P1 falla: frame 1 para P1
+        self.assertFalse(mem.acceder(2, 2, 0))          # P2 falla, pero no hay frame que quitar
+        self.assertEqual(self.p[1].tabla_paginas, {0: 1})
+        self.assertEqual(self.p[2].tabla_paginas, {})
+        self.assertTrue(any(e.evento == "SIN_FRAME" for e in self.log.entries))
+        self.assertTrue(mem.acceder(3, 1, 0))           # P1 vuelve y la encuentra
+        self.assertFalse(mem.acceder(4, 2, 0))          # ahora sí se puede reemplazar
+        self.assertEqual(self.p[2].tabla_paginas, {0: 1})
+
+    def test_el_propio_proceso_si_puede_reemplazarla(self):
+        mem = self.mem()
+        mem.acceder(1, 1, 0)
+        self.assertFalse(mem.acceder(2, 1, 1))
+        self.assertEqual(self.p[1].tabla_paginas, {1: 1})
+
+    def test_dueno_suspendido_no_retiene_el_frame(self):
+        mem = self.mem()
+        mem.acceder(1, 1, 0)
+        self.p[1].estado = Estado.SUSPENDIDO
+        mem.acceder(2, 2, 0)
+        self.assertEqual(self.p[2].tabla_paginas, {0: 1})
+
+    def test_la_proteccion_vence(self):
+        mem = self.mem()
+        mem.acceder(1, 1, 0)
+        mem.acceder(1 + mem.plazo_bloqueo() + 1, 2, 0)
+        self.assertEqual(self.p[2].tabla_paginas, {0: 1})
+
+    def test_ya_no_hay_thrashing_sin_salida(self):
+        """Escenario encontrado con pruebas aleatorias: antes llegaba a LIMITE."""
+        from scenarios import ejecutar_escenario, escenario_desde_dict
+        e = escenario_desde_dict({
+            "configuracion": {"algoritmo": "RR", "quantum": 2, "max_ticks": 2000,
+                              "memoria": {"frames": 3, "frames_so": 1, "reemplazo": "FIFO",
+                                          "costo_carga": 1}},
+            "procesos": [
+                {"pid": 1, "llegada": 4, "rafaga": 3, "paginas": 1},
+                {"pid": 2, "llegada": 7, "rafaga": 6, "paginas": 4},
+                {"pid": 3, "llegada": 5, "rafaga": 6, "paginas": 4, "eventos_es": [[5, 4]],
+                 "referencias": [0, 1]},
+                {"pid": 4, "llegada": 1, "rafaga": 2, "paginas": 2, "eventos_es": [[1, 3]]},
+                {"pid": 5, "llegada": 3, "rafaga": 5, "paginas": 2, "error": {"tick_cpu": 3}},
+                {"pid": 6, "llegada": 6, "rafaga": 3, "paginas": 1}]})
+        for algoritmo in ("FCFS", "SJF", "RR"):
+            for reemplazo in ("FIFO", "LRU"):
+                with self.subTest(algoritmo=algoritmo, reemplazo=reemplazo):
+                    r = ejecutar_escenario(e, algoritmo=algoritmo, reemplazo=reemplazo)
+                    self.assertEqual(r.razon, "TERMINADO")

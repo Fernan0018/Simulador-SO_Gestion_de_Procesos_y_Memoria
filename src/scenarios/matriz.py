@@ -4,8 +4,8 @@ Para cada escenario corre todas las combinaciones de
 algoritmo x quantum x memoria (N frames) x reemplazo y escribe una tabla con
 lo que cambia en tiempos, fallos de página y cambios de contexto.
 
-La rejilla por defecto es: FCFS, SJF y RR con quantum 2 y 4; la N del propio
-escenario; FIFO y LRU. Un escenario puede traer su propia rejilla en la clave
+La rejilla por defecto es: FCFS, SJF, SRTF (SJF expropiativo) y RR con quantum
+2 y 4; la N del propio escenario; FIFO y LRU. Un escenario puede traer su propia rejilla en la clave
 "matriz" de su JSON.
 """
 from typing import Dict, List, Tuple
@@ -15,7 +15,7 @@ from scenarios.config import Configuracion
 from scenarios.ejecutor import Resultado, ejecutar_escenario
 from scenarios.modelo import Escenario
 
-ALGORITMOS_POR_DEFECTO = ["FCFS", "SJF", "RR"]
+ALGORITMOS_POR_DEFECTO = ["FCFS", "SJF", "SRTF", "RR"]
 QUANTUMS_POR_DEFECTO = [2, 4]
 REEMPLAZOS_POR_DEFECTO = ["FIFO", "LRU"]
 
@@ -27,14 +27,16 @@ def combinaciones(escenario: Escenario) -> List[Configuracion]:
     quantums = m.get("quantums", QUANTUMS_POR_DEFECTO)
     frames = m.get("frames", [base.frames])
     reemplazos = m.get("reemplazos", REEMPLAZOS_POR_DEFECTO)
-    variantes: List[Tuple[str, object]] = []
+    variantes: List[Tuple[str, object, bool]] = []
     for alg in algoritmos:
         if alg == "RR":
-            variantes += [("RR", q) for q in quantums]
+            variantes += [("RR", q, False) for q in quantums]
+        elif alg == "SRTF":                     # SJF expropiativo
+            variantes.append(("SJF", None, True))
         else:
-            variantes.append((alg, None))
-    return [base.con(algoritmo=alg, quantum=q, frames=n, reemplazo=rep)
-            for n in frames for alg, q in variantes for rep in reemplazos]
+            variantes.append((alg, None, False))
+    return [base.con(algoritmo=alg, quantum=q, expropiativo=ex, frames=n, reemplazo=rep)
+            for n in frames for alg, q, ex in variantes for rep in reemplazos]
 
 
 def ejecutar_matriz(escenario: Escenario) -> List[Resultado]:
@@ -48,8 +50,8 @@ EXPLICACION = """\
 
 | Parámetro | Qué cambia | Qué no cambia |
 |-----------|------------|---------------|
-| **Algoritmo** (FCFS, SJF, RR) | El orden en que los procesos toman la CPU: cambian espera, retorno, respuesta, el orden de los estados en la línea de tiempo y los cambios de contexto. SJF elige la menor ráfaga restante (en teoría minimiza la espera promedio); RR reparte la CPU por turnos y mejora la respuesta. | La cantidad de CPU útil: la suma de las ráfagas es la misma. |
-| **Quantum** (solo RR) | Cada cuántos ticks se expulsa al proceso (`TIMER`). Quantum chico: más cambios de contexto y mejor respuesta. Quantum grande: se parece a FCFS. | FCFS y SJF no usan quantum, por eso en sus filas la columna aparece como `-`. |
+| **Algoritmo** (FCFS, SJF, SRTF, RR) | El orden en que los procesos toman la CPU: cambian espera, retorno, respuesta, el orden de los estados en la línea de tiempo y los cambios de contexto. SJF elige la menor ráfaga restante (en teoría minimiza la espera promedio); SRTF es SJF expropiativo: si llega uno más corto, desaloja al que está en CPU (más cambios de contexto, mejor respuesta); RR reparte la CPU por turnos y mejora la respuesta. | La cantidad de CPU útil: la suma de las ráfagas es la misma. |
+| **Quantum** (solo RR) | Cada cuántos ticks se expulsa al proceso (`TIMER`). Quantum chico: más cambios de contexto y mejor respuesta. Quantum grande: se parece a FCFS. | FCFS, SJF y SRTF no usan quantum, por eso en sus filas la columna aparece como `-`. |
 | **Memoria N** (frames) | Con pocos frames de usuario (N - K) hay que reemplazar páginas: aumentan los fallos de página. Cada fallo bloquea al proceso `costo_carga` ticks y pierde un tick de CPU, así que sube el tiempo total y baja el uso de CPU. | Si todas las páginas caben, aumentar N no cambia nada. |
 | **Reemplazo** (FIFO, LRU) | Qué página sale cuando no hay frames libres. LRU aprovecha la localidad de las referencias, pero no siempre gana: con referencias cíclicas más largas que los frames disponibles puede fallar más que FIFO. FIFO puede incluso empeorar al agregar frames (anomalía de Belady). | Sin reemplazos (memoria suficiente) FIFO y LRU dan exactamente lo mismo. |
 | **Escenario** | Llegadas, ráfagas, E/S (la CPU pasa a otro proceso mientras uno espera), señales (`STOP`, `CONT`, `KILL`), error `DIV_ZERO` y referencias de página. | - |
@@ -65,7 +67,7 @@ def _fmt(x, nd=2):
 
 
 def _alg(c: Configuracion) -> str:
-    return c.algoritmo
+    return "SRTF" if c.expropiativo else c.algoritmo
 
 
 def _quantum(c: Configuracion) -> str:
@@ -81,7 +83,7 @@ def _fines(r: Resultado) -> str:
 
 
 def _etiqueta_variante(c: Configuracion) -> str:
-    return c.algoritmo if c.quantum is None else f"RR q={c.quantum}"
+    return c.nombre_algoritmo
 
 
 def _observaciones(resultados: List[Resultado]) -> List[str]:

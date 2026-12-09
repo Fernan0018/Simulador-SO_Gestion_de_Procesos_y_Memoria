@@ -115,12 +115,11 @@ class PanelConfiguracion(tk.Frame):
 
     # --- datos ---------------------------------------------------------------------
 
-    def cargar(self, nombre_escenario: str, escenario: Escenario, config: Configuracion,
-               expropiativo: bool = False):
+    def cargar(self, nombre_escenario: str, escenario: Escenario, config: Configuracion):
         """Muestra en el formulario la configuración que está corriendo."""
         self.v_escenario.set(nombre_escenario)
         self.v_algoritmo.set(config.algoritmo)
-        self.v_expropiativo.set(bool(expropiativo))
+        self.v_expropiativo.set(config.expropiativo)
         self.v_reemplazo.set(config.reemplazo)
         valores = {"quantum": config.quantum if config.quantum is not None else "",
                    "costo_carga": config.costo_carga, "frames": config.frames,
