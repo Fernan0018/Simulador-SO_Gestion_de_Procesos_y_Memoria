@@ -1,14 +1,11 @@
-"""Tarjeta de la CPU: proceso en ejecución, quantum y colas."""
 import tkinter as tk
 
 from ui import tema as t
 
-MAX_FICHAS = 10      # procesos que se muestran por cola; el resto como "+N"
+MAX_FICHAS = 10
 
 
 class PanelCPU:
-    """`self.marco` es el widget que se ubica en la ventana."""
-
     def __init__(self, padre, f: t.Fuentes):
         self.f = f
         self.marco, c, self.lbl_alg = t.panel(padre, f, "CPU")
@@ -43,7 +40,6 @@ class PanelCPU:
             borde, color = {"listos": (t.BORDE_FUERTE, t.TEXTO),
                             "bloqueados": (t.BORDE_BLOQUEADO, t.TEXTO_SUAVE),
                             "suspendidos": (t.COLOR_ESTADO["SUSPENDIDO"][0], t.AMBAR)}[clave]
-            # Fichas creadas una sola vez y reutilizadas (crear widgets en cada tick es lento).
             pool = [tk.Label(fichas, text="", font=f.mono_chica, fg=color, bg=t.PANEL, padx=6,
                              pady=1, highlightthickness=1, highlightbackground=borde)
                     for _ in range(MAX_FICHAS + 1)]
@@ -92,3 +88,4 @@ class PanelCPU:
         self._dibujar_barra()
         for clave in self.colas:
             self._fichas(clave, colas[clave])
+

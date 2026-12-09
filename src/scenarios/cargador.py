@@ -1,25 +1,3 @@
-"""Lectura y validación de escenarios en JSON.
-
-Formato (ver docs/escenarios.md):
-
-{
-  "nombre": "...", "descripcion": "...",
-  "configuracion": {"algoritmo": "RR", "quantum": 3,
-                    "memoria": {"frames": 16, "tamano_frame": 4, "frames_so": 2,
-                                "reemplazo": "FIFO", "costo_carga": 2},
-                    "cpus": 1, "max_ticks": 10000},
-  "procesos": [{"pid": 1, "llegada": 0, "rafaga": 6, "prioridad": 0, "paginas": 2,
-                "eventos_es": [{"tick_cpu": 3, "duracion": 2}],
-                "referencias": [0, 1, 0, 1, 0, 1],
-                "error": {"tick_cpu": 4}}],
-  "senales": [{"tick": 8, "pid": 2, "senal": "STOP"}],
-  "matriz": {"algoritmos": ["FCFS", "RR"], "quantums": [2, 4], "frames": [16, 8],
-             "reemplazos": ["FIFO", "LRU"]}
-}
-
-Las claves desconocidas son un error (así un typo no se ignora en silencio).
-Las claves que empiezan con "_" se ignoran y sirven de comentario.
-"""
 import json
 from pathlib import Path
 from typing import Dict, List, Union
@@ -32,7 +10,7 @@ SENALES = ("KILL", "STOP", "CONT")
 
 
 class EscenarioInvalido(ValueError):
-    """El JSON del escenario no cumple el formato o tiene valores imposibles."""
+    pass
 
 
 def _estricto(d, permitidas, ruta: str) -> dict:
@@ -67,8 +45,6 @@ def _requerida(d: dict, clave: str, ruta: str):
     return d[clave]
 
 
-# --- configuración -------------------------------------------------------------
-
 def _configuracion(d, ruta: str) -> Configuracion:
     d = _estricto(d, {"algoritmo", "quantum", "expropiativo", "memoria", "cpus", "max_ticks"}, ruta)
     mem = _estricto(d.get("memoria", {}), {"frames", "tamano_frame", "frames_so",
@@ -80,8 +56,6 @@ def _configuracion(d, ruta: str) -> Configuracion:
     except ConfiguracionInvalida as e:
         raise EscenarioInvalido(f"{ruta}: {e}") from None
 
-
-# --- procesos ------------------------------------------------------------------
 
 def _evento_es(e, ruta: str, rafaga: int):
     if isinstance(e, list):
@@ -163,8 +137,6 @@ def _matriz(d, ruta: str) -> Dict[str, list]:
     return out
 
 
-# --- API pública ---------------------------------------------------------------
-
 def escenario_desde_dict(datos: dict, origen: str = "escenario") -> Escenario:
     d = _estricto(datos, {"nombre", "descripcion", "configuracion", "procesos",
                           "senales", "matriz"}, origen)
@@ -204,3 +176,4 @@ def cargar_escenario(ruta: Union[str, Path]) -> Escenario:
 
 def listar_escenarios(carpeta: Union[str, Path]) -> List[Path]:
     return sorted(Path(carpeta).glob("*.json"))
+

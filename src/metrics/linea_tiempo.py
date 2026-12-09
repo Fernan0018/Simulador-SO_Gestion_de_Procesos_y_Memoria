@@ -1,14 +1,8 @@
-"""Línea de tiempo: estado de cada proceso en cada tick, e interrupciones.
-
-La construye `RecolectorMetricas` (en vivo, desde el log); aquí solo se formatea
-como texto para la consola, la matriz y el cuaderno.
-"""
 SIMBOLOS = {"NUEVO": "-", "LISTO": "L", "EJECUCION": "E", "BLOQUEADO": "B",
             "SUSPENDIDO": "S", "TERMINADO": "."}
 
 
 def formatear_linea_tiempo(lt: dict, ancho: int = 40) -> str:
-    """Texto: una fila por proceso, un símbolo por tick, en bloques de `ancho` ticks."""
     ticks = lt["ticks"]
     if not ticks:
         return "(sin ticks)"
@@ -37,3 +31,4 @@ def formatear_linea_tiempo(lt: dict, ancho: int = 40) -> str:
             partes.append(txt)
         out.append(f"  t={t:>3}: " + ", ".join(partes))
     return "\n".join(out)
+

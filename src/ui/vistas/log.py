@@ -1,12 +1,11 @@
-"""Log paso a paso: cada evento del log transaccional, con filtro por componente."""
 import tkinter as tk
 from tkinter import ttk
 
 from ui import tema as t
 
 FILTROS = ("TODO", "INT", "SCHED", "DISPATCH", "MEMORIA", "RELOJ", "KERNEL")
-MAX_GUARDADOS = 20000       # eventos que se guardan para poder refiltrar
-MAX_LINEAS = 4000           # líneas que muestra el cuadro de texto
+MAX_GUARDADOS = 20000
+MAX_LINEAS = 4000
 
 
 class PanelLog:
@@ -40,7 +39,6 @@ class PanelLog:
             self.texto.tag_configure(comp, foreground=color)
         self.texto.configure(state="disabled")
         self.eventos = []
-        # Sigue al último evento salvo que el usuario haya subido a mano para leer.
         self.seguir = True
         for sec in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
             self.texto.bind(sec, lambda e: self.texto.after_idle(self._revisar_seguir), add="+")
@@ -93,3 +91,4 @@ class PanelLog:
         tx.configure(state="disabled")
         if self.seguir or borrar:
             tx.see("end")
+

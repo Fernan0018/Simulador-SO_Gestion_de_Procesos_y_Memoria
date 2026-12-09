@@ -1,15 +1,7 @@
-"""Manejadores de interrupciones: cada uno recibe `(tick, **payload)`.
-
-Los manejadores solo cambian el estado del sistema (PCB, scheduler, memoria);
-quien levanta las interrupciones es el reloj (ver `kernel/clock.py`).
-Si llega una interrupción "vieja" (p. ej. de un proceso que ya no está en la
-CPU) se ignora y queda registrada como INT_IGNORADA.
-"""
 from kernel.interrupts import IntType
 from kernel.sistema import Sistema
 from processes.pcb import PCB, Estado
 
-# Interrupciones de un proceso que se descartan cuando se le hace KILL.
 PENDIENTES_AL_MATAR = {IntType.IO_COMPLETE, IntType.PROCESS_END, IntType.IO_REQUEST,
                        IntType.TIMER, IntType.PAGE_FAULT}
 
@@ -29,7 +21,6 @@ class Manejadores:
         ic.register(IntType.DIV_ZERO, self.division_cero)
         ic.register(IntType.SIGNAL, self.senal)
 
-    # --- utilidades --------------------------------------------------------
 
     def _ignorar(self, tick, pid, que, motivo):
         self.s.log.log(tick, "KERNEL", f"{que} de P{pid} ignorada: {motivo}",
@@ -42,7 +33,6 @@ class Manejadores:
         return pcb
 
     def _en_cpu(self, tick, pid, que):
-        """Devuelve el PCB si realmente está ejecutándose; si no, ignora."""
         pcb = self._pcb(tick, pid, que)
         if pcb is None:
             return None
@@ -57,7 +47,6 @@ class Manejadores:
         pcb.cambiar_estado(tick, Estado.TERMINADO, self.s.log, causa=causa)
         self.s.memoria.liberar(tick, pcb.pid)
 
-    # --- interrupciones ----------------------------------------------------
 
     def llegada(self, tick, pid):
         pcb = self._pcb(tick, pid, "PROCESS_ARRIVAL")
@@ -88,7 +77,6 @@ class Manejadores:
         self.s.esperas[pid] = max(1, self.s.costo_carga)
 
     def fin_es(self, tick, pid):
-        """Termina una E/S o una carga de página."""
         pcb = self._pcb(tick, pid, "IO_COMPLETE")
         if pcb is None:
             return
@@ -112,7 +100,6 @@ class Manejadores:
             self._terminar(tick, pcb, "DIV_ZERO")
 
     def timer(self, tick, pid):
-        """Fin de quantum: el proceso vuelve a la cola de listos."""
         pcb = self._en_cpu(tick, pid, "TIMER")
         if pcb is None:
             return
@@ -123,7 +110,6 @@ class Manejadores:
         else:
             self.s.scheduler.agregar(pcb)
 
-    # --- señales -----------------------------------------------------------
 
     def senal(self, tick, pid, senal):
         pcb = self._pcb(tick, pid, f"SIGNAL {senal}")
@@ -148,7 +134,6 @@ class Manejadores:
         if pcb.estado is Estado.LISTO:
             self.s.scheduler.quitar(pcb.pid)
         self.s.liberar_cpu(pcb)
-        # Si estaba BLOQUEADO, su E/S sigue pendiente: self.s.esperas no se toca.
         pcb.cambiar_estado(tick, Estado.SUSPENDIDO, self.s.log, causa="STOP")
 
     def _cont(self, tick, pcb: PCB):
@@ -159,3 +144,4 @@ class Manejadores:
             if hasattr(self.s.scheduler, "fijar_tick"):
                 self.s.scheduler.fijar_tick(tick)
             self.s.scheduler.agregar(pcb)
+

@@ -1,17 +1,3 @@
-"""Controlador de la interfaz en vivo: corre la simulación tick a tick.
-
-No depende de Tkinter, así que se puede probar sin pantalla. Arma la simulación
-con las mismas piezas que `scenarios.ejecutor.ejecutar_escenario` (reloj,
-scheduler, dispatcher, memoria y recolector de métricas), pero en vez de correrla
-entera de una vez la avanza con `paso()`. Así la interfaz puede pausar, avanzar
-de a un tick y redibujar entre tick y tick.
-
-La interfaz se entera de lo que pasa con `log.subscribe(...)`: cada evento del
-log transaccional queda en una cola que la ventana vacía con `eventos_nuevos()`.
-
-Desde la interfaz también se pueden agregar procesos (en vivo, sin reiniciar, si
-llegan en el tick actual o después), quitarlos y guardar el escenario en JSON.
-"""
 from dataclasses import replace
 from typing import Dict, Iterable, List, Optional
 
@@ -25,26 +11,20 @@ from scenarios import (Configuracion, ConfiguracionInvalida, Escenario, Escenari
                        ProcesoSpec, escenario_desde_dict)
 from scenarios.config import crear_memoria, crear_scheduler
 
-# Campos de la configuración que se pueden cambiar desde la interfaz.
 CAMPOS_ENTEROS = ("quantum", "frames", "tamano_frame", "frames_so", "costo_carga")
 NOMBRES_CAMPOS = {"quantum": "Quantum", "frames": "N (frames)", "tamano_frame": "T (tamaño de frame)",
                   "frames_so": "K (frames del SO)", "costo_carga": "Carga de página"}
 
 
 def configuracion_desde_formulario(base: Configuracion, valores: Dict[str, str]) -> Configuracion:
-    """Convierte lo que escribió el usuario (texto) en una `Configuracion` validada.
-
-    `valores` puede traer `algoritmo`, `reemplazo`, `expropiativo` (bool, solo cuenta
-    con SJF) y los campos de `CAMPOS_ENTEROS` como texto. Lanza `ConfiguracionInvalida` con un mensaje claro si algo no sirve.
-    """
     cambios = {}
     for campo, valor in valores.items():
         if campo in CAMPOS_ENTEROS:
             texto = str(valor).strip()
             if campo == "quantum" and str(valores.get("algoritmo", base.algoritmo)).upper() != "RR":
-                continue                        # FCFS y SJF no usan quantum
+                continue
             if campo == "quantum" and not texto:
-                cambios["quantum"] = None       # vacío: quantum por defecto de RR
+                cambios["quantum"] = None
                 continue
             try:
                 cambios[campo] = int(texto)
@@ -58,7 +38,7 @@ def configuracion_desde_formulario(base: Configuracion, valores: Dict[str, str])
     return base.con(**cambios)
 
 
-MAX_AGREGAR = 500     # procesos que se pueden agregar de una vez
+MAX_AGREGAR = 500
 CAMPOS_PROCESO = {"pid": "PID", "cantidad": "Cantidad", "llegada": "Llegada",
                   "separacion": "Separación entre llegadas", "rafaga": "Ráfaga",
                   "paginas": "Páginas", "es_tick": "E/S: tick de CPU", "es_duracion": "E/S: duración"}
@@ -66,12 +46,6 @@ CAMPOS_PROCESO = {"pid": "PID", "cantidad": "Cantidad", "llegada": "Llegada",
 
 def procesos_desde_formulario(valores: Dict[str, str], pids_usados: Iterable[int],
                               llegada_minima: int = 0) -> List[ProcesoSpec]:
-    """Convierte el formulario "Agregar procesos" (texto) en procesos validados.
-
-    Crea `cantidad` procesos iguales con PID consecutivos desde `pid`; el i-ésimo
-    llega en `llegada + i * separacion`. La E/S es opcional (tick de CPU y duración).
-    Lanza `EscenarioInvalido` con un mensaje claro si algo no sirve.
-    """
     def entero(campo, minimo, opcional=False):
         texto = str(valores.get(campo, "")).strip()
         if not texto and opcional:
@@ -113,7 +87,6 @@ def procesos_desde_formulario(valores: Dict[str, str], pids_usados: Iterable[int
 
 
 def escenario_a_dict(e: Escenario) -> dict:
-    """El escenario en el formato JSON de `docs/escenarios.md` (para guardarlo)."""
     d = {"nombre": e.nombre}
     if e.descripcion:
         d["descripcion"] = e.descripcion
@@ -138,17 +111,13 @@ def escenario_a_dict(e: Escenario) -> dict:
 
 
 class SimulacionEnVivo:
-    """Una simulación que la interfaz avanza de a un tick."""
-
     def __init__(self, escenario: Escenario, configuracion: Optional[Configuracion] = None):
         self.escenario = escenario
         self.reiniciar(configuracion or escenario.configuracion)
 
-    # --- ciclo de vida ------------------------------------------------------
 
     def reiniciar(self, configuracion: Optional[Configuracion] = None,
                   escenario: Optional[Escenario] = None) -> None:
-        """Vuelve al tick 0 (con otra configuración o escenario, si se pasan)."""
         if escenario is not None:
             self.escenario = escenario
             configuracion = configuracion or escenario.configuracion
@@ -170,9 +139,8 @@ class SimulacionEnVivo:
                                log=self.log)
         for s in self.escenario.senales:
             self.reloj.programar(s.tick, IntType.SIGNAL, pid=s.pid, senal=s.senal)
-        self.razon: Optional[str] = None        # TERMINADO | ESTANCADO | LIMITE
+        self.razon: Optional[str] = None
 
-    # --- procesos del escenario -------------------------------------------------
 
     @property
     def empezada(self) -> bool:
@@ -182,13 +150,6 @@ class SimulacionEnVivo:
         return max((p.pid for p in self.escenario.procesos), default=0) + 1
 
     def agregar_procesos(self, specs: List[ProcesoSpec]) -> bool:
-        """Agrega procesos al escenario.
-
-        Si la simulación no empezó, simplemente se reinicia con ellos. Si ya empezó,
-        entran en vivo (sin reiniciar): deben llegar en el tick actual o después, y el
-        reloj levanta su PROCESS_ARRIVAL cuando corresponda. Devuelve True si entraron
-        en vivo. El escenario queda con los procesos nuevos, así que Reiniciar los conserva.
-        """
         usados = {p.pid for p in self.escenario.procesos}
         for s in specs:
             if s.pid in usados:
@@ -203,12 +164,11 @@ class SimulacionEnVivo:
         for s in specs:
             pcb = s.crear_pcb()
             self.procesos.append(pcb)
-            self.sistema.procesos[pcb.pid] = pcb    # el mismo diccionario que usa la memoria
-        self.razon = None                           # puede volver a haber trabajo
+            self.sistema.procesos[pcb.pid] = pcb
+        self.razon = None
         return True
 
     def quitar_proceso(self, pid: int) -> None:
-        """Quita un proceso (y sus señales) del escenario y reinicia la simulación."""
         restantes = tuple(p for p in self.escenario.procesos if p.pid != pid)
         if len(restantes) == len(self.escenario.procesos):
             raise EscenarioInvalido(f"No existe P{pid} en el escenario")
@@ -219,20 +179,18 @@ class SimulacionEnVivo:
         self.reiniciar()
 
     def escenario_actual(self) -> Escenario:
-        """El escenario con sus procesos actuales y la configuración que está corriendo."""
         return replace(self.escenario, configuracion=self.config)
 
     def _al_registrar(self, e: Evento) -> None:
         self._pendientes.append(e)
         if e.evento == "CAMBIO_CONTEXTO":
             self.ultimo_cambio_contexto = e
-        elif e.evento == "SCHED_EXPROPIACION" and self.expropiativo:   # RR también lo usa (timer)
+        elif e.evento == "SCHED_EXPROPIACION" and self.expropiativo:
             self.expropiaciones += 1
             self.ultima_expropiacion = e
             self._expropiados_por_tick.setdefault(e.tick, []).append(e.pid)
 
     def _razon_fin(self) -> Optional[str]:
-        # Mismo orden que `Reloj.ejecutar`, para dar exactamente los mismos resultados.
         if self.reloj.terminado:
             return "TERMINADO"
         if self.reloj.estancado:
@@ -242,7 +200,6 @@ class SimulacionEnVivo:
         return None
 
     def paso(self) -> bool:
-        """Avanza un tick. Devuelve False (sin hacer nada) si la simulación ya terminó."""
         if self.razon is None:
             self.razon = self._razon_fin()
         if self.razon is not None:
@@ -257,7 +214,6 @@ class SimulacionEnVivo:
             self.razon = self._razon_fin()
         return self.razon is not None
 
-    # --- consultas para las vistas -------------------------------------------
 
     @property
     def sistema(self):
@@ -265,16 +221,13 @@ class SimulacionEnVivo:
 
     @property
     def tick_actual(self) -> Optional[int]:
-        """Último tick procesado (None si todavía no empezó)."""
         return self.reloj.tick - 1 if self.reloj.tick > 0 else None
 
     def eventos_nuevos(self) -> List[Evento]:
-        """Eventos del log que llegaron desde la última llamada."""
         nuevos, self._pendientes = self._pendientes, []
         return nuevos
 
     def cpu(self) -> dict:
-        """Proceso en la CPU durante el último tick, su quantum y su contexto."""
         s = self.sistema
         pcb = s.cpu
         info = {"pid": None, "quantum": s.scheduler.quantum, "quantum_restante": None,
@@ -292,7 +245,6 @@ class SimulacionEnVivo:
 
     @property
     def expropiativo(self) -> bool:
-        """SJF expropiativo (SRTF), tomado de la configuración."""
         return self.config.expropiativo
 
     def nombre_algoritmo(self) -> str:
@@ -321,7 +273,6 @@ class SimulacionEnVivo:
         return self.sistema.memoria.mapa_frames()
 
     def linea_tiempo(self) -> dict:
-        """La del recolector; con SRTF agrega `expropiaciones`: tick -> PID desalojados."""
         lt = self.recolector.linea_tiempo()
         if self._expropiados_por_tick:
             lt["expropiaciones"] = {k: list(v) for k, v in self._expropiados_por_tick.items()}
@@ -330,3 +281,4 @@ class SimulacionEnVivo:
     def metricas(self) -> dict:
         return self.recolector.resumen(self.procesos, self.sistema.dispatcher.cambios_contexto,
                                        self.reloj.tick, self.razon or "EN CURSO")
+

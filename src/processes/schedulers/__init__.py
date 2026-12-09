@@ -1,4 +1,3 @@
-"""Planificadores de corto plazo: interfaz base y algoritmos FCFS, SJF y RR."""
 from processes.schedulers.base import Scheduler
 from processes.schedulers.fcfs import SchedulerFCFS
 from processes.schedulers.rr import SchedulerRR
@@ -10,3 +9,4 @@ __all__ = [
     "SchedulerSJF",
     "SchedulerRR",
 ]
+

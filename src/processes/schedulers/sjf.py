@@ -1,15 +1,3 @@
-"""Planificador SJF (Shortest Job First), configurable entre no expropiativo y expropiativo (SRTF).
-
-Según docs/arquitectura.md (§5.3 y §14) y docs/contratos.md (§2):
-- Esquema: no expropiativo por defecto (`expropiativo=False`), o expropiativo / SRTF
-  (`expropiativo=True`) cuando un proceso listo tiene una `rafaga_restante`
-  estrictamente menor que el proceso actualmente en CPU.
-- Criterio: menor `rafaga_restante` del PCB.
-- Desempate:
-  - En modo no expropiativo (`expropiativo=False`): menor `pcb.prioridad`
-    (asignada secuencialmente 0, 1, 2... según el orden de ingreso a la cola de listos; 0 > 1).
-  - En modo expropiativo (`expropiativo=True` / SRTF): menor `llegada` y orden FIFO.
-"""
 from collections import deque
 from typing import Deque, List, Optional
 
@@ -18,8 +6,6 @@ from processes.schedulers.base import Scheduler
 
 
 class SchedulerSJF(Scheduler):
-    """Planificador Shortest Job First (SJF) con soporte opcional de expropiación (SRTF)."""
-
     nombre = "SJF"
 
     def __init__(self, log=None, expropiativo: bool = False):
@@ -37,14 +23,12 @@ class SchedulerSJF(Scheduler):
         return (pcb.rafaga_restante, pcb.prioridad)
 
     def debe_expropiar(self, en_cpu: PCB) -> bool:
-        """Devuelve True si en modo expropiativo hay un proceso listo estrictamente más corto."""
         if not self.expropiativo or en_cpu is None or not self.cola:
             return False
         mejor = min(self.cola, key=self._clave)
         return mejor.rafaga_restante < en_cpu.rafaga_restante
 
     def al_expropiar(self, pcb: PCB, tick: Optional[int] = None) -> None:
-        """Registra la expropiación SRTF y reencola el proceso desalojado."""
         self._registrar(
             tick,
             f"[{self._etiqueta}] P{pcb.pid} expropiado (ráfaga restante={pcb.rafaga_restante}) por proceso más corto",
@@ -103,3 +87,4 @@ class SchedulerSJF(Scheduler):
 
     def listos(self) -> List[PCB]:
         return sorted(self.cola, key=self._clave)
+

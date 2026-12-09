@@ -1,12 +1,3 @@
-"""Ventana principal de la interfaz en vivo.
-
-Une el controlador (`ui/controlador.py`) con las vistas (`ui/vistas/`). Un
-temporizador de Tkinter (`after`) avanza la simulación de a un tick mientras
-está en marcha; después de cada tick se vacían los eventos que llegaron por
-`log.subscribe(...)` y se redibujan los paneles.
-
-Atajos: Espacio = iniciar / pausar, Flecha derecha = un paso, Ctrl+R = reiniciar.
-"""
 import json
 import sys
 import tkinter as tk
@@ -30,7 +21,7 @@ from ui.vistas.tablas import MapaFrames, TablaPCB
 RAIZ = Path(__file__).resolve().parents[2]
 CARPETA_ESCENARIOS = RAIZ / "escenarios"
 ESCENARIO_INICIAL = "es_y_senales.json"
-VELOCIDAD_INICIAL = 4           # ticks por segundo
+VELOCIDAD_INICIAL = 4
 NO_ATAJOS = {"Entry", "Spinbox", "TCombobox", "Button", "Radiobutton"}
 
 
@@ -47,7 +38,7 @@ class App:
         ruta_escenario = Path(ruta_escenario)
         self.rutas.setdefault(ruta_escenario.name, ruta_escenario)
         self.nombre = ruta_escenario.name
-        self.modificado = False         # se agregaron o quitaron procesos sin guardar
+        self.modificado = False
         self.sim = SimulacionEnVivo(cargar_escenario(ruta_escenario))
         self.corriendo = False
         self._job = None
@@ -58,7 +49,6 @@ class App:
         self.configuracion.cargar(self.nombre, self.sim.escenario, self.sim.config)
         self.refrescar()
 
-    # --- armado de la ventana ---------------------------------------------------------
 
     def _construir(self):
         r, f = self.root, self.f
@@ -81,8 +71,8 @@ class App:
         principal = tk.Frame(cuerpo, bg=t.FONDO)
         principal.grid(row=0, column=1, sticky="nsew")
         principal.columnconfigure(0, weight=1)
-        principal.rowconfigure(1, weight=4, minsize=285)    # línea de tiempo
-        principal.rowconfigure(2, weight=5, minsize=240)    # tablas y log
+        principal.rowconfigure(1, weight=4, minsize=285)
+        principal.rowconfigure(2, weight=5, minsize=240)
 
         arriba = tk.Frame(principal, bg=t.FONDO)
         arriba.grid(row=0, column=0, sticky="ew", pady=(0, 16))
@@ -100,8 +90,8 @@ class App:
         abajo.grid(row=2, column=0, sticky="nsew")
         abajo.columnconfigure(0, weight=2, minsize=330)
         abajo.columnconfigure(1, weight=5)
-        abajo.rowconfigure(0, weight=3)     # tabla de PCB
-        abajo.rowconfigure(1, weight=2)     # log
+        abajo.rowconfigure(0, weight=3)
+        abajo.rowconfigure(1, weight=2)
         self.frames = MapaFrames(abajo, f)
         self.frames.marco.grid(row=0, column=0, rowspan=2, sticky="nsew", padx=(0, 16))
         self.pcb = TablaPCB(abajo, f)
@@ -119,7 +109,6 @@ class App:
         self.root.bind("<Right>", si_no_escribe(self.paso))
         self.root.bind("<Control-r>", lambda e: self.reiniciar())
 
-    # --- bucle de simulación ----------------------------------------------------------------
 
     def _velocidad(self, ticks_por_segundo: int):
         self.intervalo = max(1, 1000 // ticks_por_segundo)
@@ -144,7 +133,6 @@ class App:
         if self.corriendo:
             self._programar()
 
-    # --- acciones -------------------------------------------------------------------------
 
     def iniciar_pausar(self):
         if self.sim.finalizada:
@@ -206,7 +194,6 @@ class App:
         self.reiniciar(escenario=escenario)
         self.configuracion.cargar(self.nombre, self.sim.escenario, self.sim.config)
 
-    # --- procesos del escenario ----------------------------------------------------------
 
     def _procesos_cambiaron(self, reiniciado: bool):
         self.modificado = True
@@ -280,7 +267,6 @@ class App:
         self.configuracion.v_escenario.set(self.nombre)
         self._mostrar_barra()
 
-    # --- dibujo ---------------------------------------------------------------------------
 
     def _estado(self) -> str:
         if self.sim.finalizada:
@@ -307,7 +293,6 @@ class App:
 
 
 def _maximizar(root: tk.Tk):
-    """Abre la ventana a pantalla completa (sin ocultar la barra del sistema)."""
     ancho, alto = root.winfo_screenwidth(), root.winfo_screenheight()
     root.geometry(f"{min(ancho, 1600)}x{min(alto - 80, 1000)}+0+0")
     try:
@@ -320,7 +305,6 @@ def _maximizar(root: tk.Tk):
 
 
 def _nitidez_windows():
-    """En Windows con pantallas escaladas, evita que la ventana se vea borrosa."""
     if sys.platform.startswith("win"):
         try:
             import ctypes
@@ -342,7 +326,7 @@ def main(argv=None) -> int:
             return 1
         ruta = disponibles[0]
     try:
-        cargar_escenario(ruta)          # valida antes de abrir la ventana
+        cargar_escenario(ruta)
     except (EscenarioInvalido, ConfiguracionInvalida) as e:
         print(f"Error: {e}", file=sys.stderr)
         return 1
@@ -351,3 +335,4 @@ def main(argv=None) -> int:
     App(root, ruta)
     root.mainloop()
     return 0
+

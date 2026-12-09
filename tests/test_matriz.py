@@ -19,7 +19,6 @@ class TestMatriz(unittest.TestCase):
     def test_rejilla_por_defecto(self):
         e = escenario_desde_dict({"procesos": [{"pid": 1, "llegada": 0, "rafaga": 3}]})
         combos = combinaciones(e)
-        # FCFS, SJF, SRTF, RR q=2, RR q=4  x  N=16  x  FIFO, LRU
         self.assertEqual(len(combos), 10)
         self.assertEqual({(c.algoritmo, c.quantum, c.expropiativo) for c in combos},
                          {("FCFS", None, False), ("SJF", None, False), ("SJF", None, True),
@@ -58,7 +57,7 @@ class TestMatriz(unittest.TestCase):
         self.assertIn("# Matriz de combinaciones", texto)
         for e in escenarios():
             self.assertIn(f"### {e.nombre}", texto)
-        self.assertEqual(texto, generar_markdown(escenarios()))      # determinista
+        self.assertEqual(texto, generar_markdown(escenarios()))
 
     def test_documento_versionado_esta_al_dia(self):
         ruta = RAIZ / "docs" / "combinaciones.md"
@@ -71,3 +70,4 @@ class TestMatriz(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

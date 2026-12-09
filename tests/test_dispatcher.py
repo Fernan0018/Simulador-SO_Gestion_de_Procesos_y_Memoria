@@ -77,31 +77,25 @@ class TestCambioDeContexto(unittest.TestCase):
         p2 = pcb_listo(2, log=self.log, pc=4, registros={"AX": 99})
 
         self.dispatcher.despachar(tick=0, saliente=None, entrante=p1)
-        # Simula ejecución de P1 modificando el estado activo en la CPU
         self.dispatcher.contexto_activo.pc = 3
         self.dispatcher.contexto_activo.registros["AX"] = 42
         self.dispatcher.contexto_activo.registros["CX"] = 7
 
-        # P1 pasa a LISTO por fin de quantum antes de despachar P2
         p1.cambiar_estado(3, Estado.LISTO, self.log, causa="TIMER")
         self.dispatcher.despachar(tick=3, saliente=p1, entrante=p2)
 
-        # Contexto de P1 guardado en su PCB
         self.assertEqual(p1.pc, 3)
         self.assertEqual(p1.registros, {"AX": 42, "BX": 2, "CX": 7})
 
-        # Contexto de P2 cargado en la CPU
         ctx = self.dispatcher.contexto_activo
         self.assertEqual(ctx.pid, 2)
         self.assertEqual(ctx.pc, 4)
         self.assertEqual(ctx.registros, {"AX": 99})
         self.assertIs(p2.estado, Estado.EJECUCION)
 
-        # Mutar la CPU mientras corre P2 no altera los registros guardados de P1
         self.dispatcher.contexto_activo.registros["AX"] = 500
         self.assertEqual(p1.registros["AX"], 42)
 
-        # Al volver a despachar P1, se restaura exactamente su contexto guardado
         p2.cambiar_estado(5, Estado.LISTO, self.log, causa="TIMER")
         self.dispatcher.despachar(tick=5, saliente=p2, entrante=p1)
         self.assertEqual(p2.registros["AX"], 500)
@@ -137,7 +131,7 @@ class TestCambioDeContexto(unittest.TestCase):
 
     def test_despacho_invalido_no_incrementa_contador_ni_loguea(self):
         p1 = pcb_listo(1, log=self.log)
-        p2 = PCB(pid=2, llegada=0, rafaga_cpu=5)  # NUEVO -> no puede pasar a EJECUCION
+        p2 = PCB(pid=2, llegada=0, rafaga_cpu=5)
         self.dispatcher.despachar(tick=0, saliente=None, entrante=p1)
 
         with self.assertRaises(TransicionInvalida):
@@ -221,3 +215,4 @@ class TestIntegracionSimulacion(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

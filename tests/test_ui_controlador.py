@@ -1,5 +1,3 @@
-"""Pruebas del controlador de la interfaz en vivo (no necesitan pantalla) y una
-prueba de humo de la ventana (se salta si no hay pantalla disponible)."""
 import sys
 import unittest
 from pathlib import Path
@@ -22,7 +20,6 @@ ESCENARIOS = listar_escenarios(RAIZ / "escenarios")
 
 
 def sin_marcas(lt: dict) -> dict:
-    """La línea de tiempo sin las marcas de expropiación que agrega la interfaz."""
     return {k: v for k, v in lt.items() if k != "expropiaciones"}
 
 
@@ -39,7 +36,6 @@ def esc(procesos, **extra):
 
 class TestSimulacionEnVivo(unittest.TestCase):
     def test_da_lo_mismo_que_ejecutar_escenario(self):
-        """Avanzar tick a tick da exactamente las mismas métricas que correr todo junto."""
         for ruta in ESCENARIOS:
             with self.subTest(escenario=ruta.name):
                 e = cargar_escenario(ruta)
@@ -81,7 +77,7 @@ class TestSimulacionEnVivo(unittest.TestCase):
         sim = SimulacionEnVivo(esc([{"pid": 1, "llegada": 0, "rafaga": 5},
                                     {"pid": 2, "llegada": 0, "rafaga": 3}],
                                    configuracion={"algoritmo": "RR", "quantum": 2}))
-        for _ in range(4):      # deja pasar el fallo de página inicial
+        for _ in range(4):
             sim.paso()
         cpu, colas = sim.cpu(), sim.colas()
         self.assertEqual(cpu["quantum"], 2)
@@ -167,8 +163,6 @@ class TestAgregarProcesos(unittest.TestCase):
         self.assertEqual(sim.siguiente_pid(), 6)
 
     def test_agregar_en_vivo_da_lo_mismo_que_tenerlo_desde_el_inicio(self):
-        """Agregar un proceso a mitad de la simulación (que llega después) da el mismo
-        resultado que correr el escenario con ese proceso desde el principio."""
         for ruta in ESCENARIOS:
             with self.subTest(escenario=ruta.name):
                 e = cargar_escenario(ruta)
@@ -239,8 +233,6 @@ CLASICO = [{"pid": 1, "llegada": 0, "rafaga": 7}, {"pid": 2, "llegada": 2, "rafa
 
 
 class TestSJFExpropiativo(unittest.TestCase):
-    """Caso clásico de docs/guia_ui_sjf_expropiativo.md."""
-
     def sim(self, expropiativo=True):
         sim = SimulacionEnVivo(esc(CLASICO))
         sim.reiniciar(sim.config.con(algoritmo="SJF", expropiativo=expropiativo))
@@ -255,8 +247,6 @@ class TestSJFExpropiativo(unittest.TestCase):
         self.assertFalse(leer("RR", True))
 
     def test_caso_clasico_srtf(self):
-        """Avanzar tick a tick con SRTF da lo mismo que el núcleo corriendo solo
-        (`construir(..., expropiativo=True)`), con la misma memoria paginada."""
         sim = self.sim()
         correr_todo(sim)
         self.assertEqual(sim.razon, "TERMINADO")
@@ -294,7 +284,7 @@ class TestSJFExpropiativo(unittest.TestCase):
         self.assertFalse(sim.expropiativo)
         sim.reiniciar(sim.config.con(algoritmo="SJF", expropiativo=True))
         self.assertTrue(sim.expropiativo)
-        sim.reiniciar()                                  # Reiniciar conserva el modo
+        sim.reiniciar()
         self.assertTrue(sim.expropiativo)
         sim.reiniciar(escenario=cargar_escenario(ESCENARIOS[0]))
         self.assertFalse(sim.expropiativo)
@@ -310,22 +300,20 @@ class TestSJFExpropiativo(unittest.TestCase):
         sim.paso()
         filas = {f["pid"]: f for f in sim.filas_pcb()}
         self.assertEqual(filas[1]["prioridad"], 0)
-        self.assertIsNone(filas[2]["prioridad"])         # aún NUEVO
+        self.assertIsNone(filas[2]["prioridad"])
 
 
 class TestVentana(unittest.TestCase):
-    """Abre la ventana real y corre cada escenario completo. Se salta sin pantalla."""
-
     def setUp(self):
         try:
             import tkinter as tk
             self.root = tk.Tk()
-        except Exception as e:                      # sin Tkinter o sin pantalla
+        except Exception as e:
             self.skipTest(f"sin pantalla para Tkinter: {e}")
         self.root.withdraw()
 
     def tearDown(self):
-        self.root.update()          # deja correr lo pendiente antes de cerrar
+        self.root.update()
         self.root.destroy()
 
     def test_corre_todos_los_escenarios(self):
@@ -352,13 +340,13 @@ class TestVentana(unittest.TestCase):
         self.assertEqual(dialogo.v["pid"].get(), "5")
         self.assertEqual(dialogo.v["llegada"].get(), "3")
         dialogo.v["llegada"].set("1")
-        dialogo._ok()                                   # en el pasado: error, sigue abierto
+        dialogo._ok()
         self.assertIn("tick 3", dialogo.lbl_error.cget("text"))
         dialogo.v["llegada"].set("4")
         dialogo.v["cantidad"].set("2")
         dialogo._ok()
         self.assertFalse(dialogo.winfo_exists())
-        self.assertEqual(app.sim.tick_actual, 2)        # entró en vivo, sin reiniciar
+        self.assertEqual(app.sim.tick_actual, 2)
         self.assertEqual(len(app.sim.procesos), 6)
         self.assertIn("modificado", app.barra.lbl_escenario.cget("text"))
         while not app.sim.finalizada:
@@ -380,7 +368,7 @@ class TestVentana(unittest.TestCase):
         from ui.app import App
         app = App(self.root, RAIZ / "escenarios" / "basico.json")
         cfg = app.configuracion
-        self.assertEqual(str(cfg.chk_expropiativo.cget("state")), "disabled")   # basico usa FCFS
+        self.assertEqual(str(cfg.chk_expropiativo.cget("state")), "disabled")
         cfg.v_algoritmo.set("SJF"); cfg._algoritmo_cambiado()
         self.assertEqual(str(cfg.chk_expropiativo.cget("state")), "normal")
         self.assertFalse(cfg.v_expropiativo.get())
@@ -403,3 +391,4 @@ class TestVentana(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

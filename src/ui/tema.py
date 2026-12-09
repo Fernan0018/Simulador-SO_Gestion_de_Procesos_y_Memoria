@@ -1,19 +1,12 @@
-"""Colores, fuentes y piezas visuales comunes de la interfaz.
-
-Estilo: minimalista y técnico, fondo casi negro y el guinda de la UNI como color
-principal. Los estados de los procesos se distinguen por color, por claridad y
-por letra (E/L/B/S), no solo por el tono.
-"""
 import tkinter as tk
 from tkinter import font as tkfont
 from tkinter import ttk
 
-# --- colores -------------------------------------------------------------------
 
 FONDO = "#0B0809"
 BARRA = "#0F0B0C"
 PANEL = "#130E10"
-CAMPO = "#0B0809"           # fondo de entradas
+CAMPO = "#0B0809"
 BORDE = "#2B1D21"
 BORDE_CAMPO = "#3A262B"
 BORDE_FUERTE = "#4A2B32"
@@ -24,14 +17,13 @@ TEXTO_SUAVE = "#A8989B"
 TEXTO_TENUE = "#7E6E72"
 TEXTO_APAGADO = "#5E5053"
 
-ACENTO = "#8E1B2E"          # guinda UNI
+ACENTO = "#8E1B2E"
 ACENTO_ACTIVO = "#A3122A"
 ACENTO_CLARO = "#F07A86"
 AMBAR = "#E6B866"
 VERDE = "#3DDC97"
 BLANCO = "#FFFFFF"
 
-# estado -> (fondo, texto)
 COLOR_ESTADO = {
     "EJECUCION": ("#D7263D", BLANCO),
     "LISTO": ("#5E1A26", "#F3C9CF"),
@@ -43,21 +35,18 @@ COLOR_ESTADO = {
 BORDE_BLOQUEADO = "#5A4A4E"
 LETRA_ESTADO = {"EJECUCION": "E", "LISTO": "L", "BLOQUEADO": "B", "SUSPENDIDO": "S",
                 "NUEVO": "", "TERMINADO": "·"}
-# color del texto del estado en tablas (sobre fondo oscuro)
 TEXTO_ESTADO = {"EJECUCION": "#FF6B7A", "LISTO": "#F3C9CF", "BLOQUEADO": "#B9AAAD",
                 "SUSPENDIDO": AMBAR, "NUEVO": TEXTO_TENUE, "TERMINADO": TEXTO_APAGADO}
 
 COLOR_COMPONENTE = {"INT": AMBAR, "SCHED": ACENTO_CLARO, "DISPATCH": "#C59CFF",
                     "RELOJ": TEXTO_TENUE, "MEMORIA": "#7FC8F8", "KERNEL": "#FF9F6B"}
 
-# Abreviaturas de interrupciones para la línea de tiempo.
 ABREVIATURA_INT = {"PROCESS_ARRIVAL": "LL", "PAGE_FAULT": "PF", "IO_COMPLETE": "IOC",
                    "IO_REQUEST": "IOR", "TIMER": "TMR", "SIGNAL": "SIG",
                    "DIV_ZERO": "DV0", "PROCESS_END": "FIN"}
 LEYENDA_INT = ("LL = llegada · PF = fallo de página · IOC = fin de E/S · IOR = solicitud de E/S · "
                "TMR = timer · SIG = señal · DV0 = división entre cero · FIN = fin de proceso")
 
-# --- fuentes -------------------------------------------------------------------
 
 MONO = ("JetBrains Mono", "JetBrainsMono Nerd Font Mono", "JetBrainsMono NFM", "Cascadia Mono",
         "Consolas", "DejaVu Sans Mono", "Menlo", "Liberation Mono", "Courier New")
@@ -73,8 +62,6 @@ def _elegir(disponibles, preferidas, defecto):
 
 
 class Fuentes:
-    """Fuentes con alternativas: se usa la primera que esté instalada en la PC."""
-
     def __init__(self, root: tk.Misc):
         disp = set(tkfont.families(root))
         mono = _elegir(disp, MONO, "TkFixedFont")
@@ -94,9 +81,7 @@ class Fuentes:
         self.cpu = tkfont.Font(root, family=titulos, size=20, weight="bold")
 
 
-
 def configurar_estilos(root: tk.Tk, f: Fuentes) -> None:
-    """Estilo oscuro para los widgets ttk (tablas, barras de desplazamiento, listas)."""
     root.configure(bg=FONDO)
     s = ttk.Style(root)
     s.theme_use("clam")
@@ -130,13 +115,7 @@ def configurar_estilos(root: tk.Tk, f: Fuentes) -> None:
     root.option_add("*TCombobox*Listbox.font", f.mono)
 
 
-# --- piezas comunes --------------------------------------------------------------
-
 def panel(padre, f: Fuentes, titulo: str, detalle: str = ""):
-    """Panel con borde fino y título estilo comentario (`// CPU`).
-
-    Devuelve (marco, cuerpo, etiqueta_detalle).
-    """
     marco = tk.Frame(padre, bg=PANEL, highlightthickness=1, highlightbackground=BORDE)
     cab = tk.Frame(marco, bg=PANEL)
     cab.pack(fill="x", padx=14, pady=(12, 6))
@@ -176,7 +155,6 @@ def entrada_numero(padre, f: Fuentes, variable, desde=1, hasta=99999):
 
 
 def segmentado(padre, f: Fuentes, variable, opciones, comando=None):
-    """Grupo de botones excluyentes (como FCFS | SJF | RR)."""
     marco = tk.Frame(padre, bg=BORDE_CAMPO, padx=1, pady=1)
     for i, op in enumerate(opciones):
         rb = tk.Radiobutton(marco, text=op, value=op, variable=variable, indicatoron=0,
@@ -187,3 +165,4 @@ def segmentado(padre, f: Fuentes, variable, opciones, comando=None):
         rb.grid(row=0, column=i, sticky="nsew", padx=(0 if i == 0 else 1, 0))
         marco.columnconfigure(i, weight=1, uniform="seg")
     return marco
+

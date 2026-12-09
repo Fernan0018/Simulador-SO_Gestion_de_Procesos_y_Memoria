@@ -1,4 +1,3 @@
-"""Planificador Round Robin (RR) con quantum configurable."""
 from collections import deque
 from typing import Deque, List, Optional
 
@@ -7,8 +6,6 @@ from processes.schedulers.base import Scheduler
 
 
 class SchedulerRR(Scheduler):
-    """Cola FIFO con quantum configurable y expropiación por interrupción TIMER."""
-
     nombre = "RR"
 
     def __init__(self, quantum: int = 2, log=None):
@@ -33,7 +30,6 @@ class SchedulerRR(Scheduler):
         )
 
     def al_expirar_quantum(self, pcb: PCB, tick: Optional[int] = None) -> None:
-        """Registra la expropiación por TIMER y reencola el proceso al final."""
         self._registrar(
             tick,
             f"[RR q={self.quantum}] P{pcb.pid} expropiado por fin de quantum (TIMER)",
@@ -64,3 +60,4 @@ class SchedulerRR(Scheduler):
 
     def listos(self) -> List[PCB]:
         return list(self.cola)
+

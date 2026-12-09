@@ -1,19 +1,3 @@
-"""Métricas y línea de tiempo en vivo (secciones 8 y 9 de docs/arquitectura.md).
-
-El recolector se suscribe al log transaccional (`log.subscribe`) y va armando,
-evento por evento, las métricas y la línea de tiempo. Así la interfaz puede
-leer el estado de la simulación mientras corre, y no solo al terminar.
-
-Definiciones (t = tick del reloj):
-
-  retorno    = fin - llegada
-  espera     = ticks acumulados en LISTO (`pcb.espera`); coincide con los ticks LISTO de la línea de tiempo
-  respuesta  = primera_ejecucion - llegada
-  tiempo_total = último `fin` (o el tick final si algo no terminó)
-  uso_cpu    = ticks de CPU útiles / tiempo_total. Un tick con fallo de página
-               ocupa la CPU pero no avanza al proceso: es un tick perdido.
-  rendimiento = procesos completados (PROCESS_END) / tiempo_total
-"""
 from collections import Counter
 from typing import Dict, Iterable, List, Optional
 
@@ -26,14 +10,13 @@ class RecolectorMetricas:
     def __init__(self, log=None, pids: Optional[Iterable[int]] = None):
         self.fallos_por_pid: Counter = Counter()
         self.reemplazos = 0
-        self.interrupciones: Counter = Counter()    # atendidas, por tipo
-        self.ticks_con_cpu = 0                      # ticks con algún proceso en CPU
+        self.interrupciones: Counter = Counter()
+        self.ticks_con_cpu = 0
         self.ticks_vistos = 0
-        self.causa_fin: Dict[int, str] = {}         # pid -> PROCESS_END / KILL / DIV_ZERO
-        # Línea de tiempo (se va llenando con cada foto TICK)
+        self.causa_fin: Dict[int, str] = {}
         self._ticks: List[int] = []
         self._cpu: List[Optional[int]] = []
-        self._estados: Dict[int, List[str]] = {}    # pid -> nombre de estado por tick
+        self._estados: Dict[int, List[str]] = {}
         self._terminados: set = set()
         self._int_por_tick: Dict[int, List[dict]] = {}
         for pid in pids or []:
@@ -43,7 +26,6 @@ class RecolectorMetricas:
 
     @classmethod
     def desde_log(cls, log, pids: Optional[Iterable[int]] = None) -> "RecolectorMetricas":
-        """Reconstruye métricas y línea de tiempo a partir de un log ya terminado."""
         r = cls(pids=pids)
         for e in log.entries:
             r.observar(e)
@@ -74,7 +56,6 @@ class RecolectorMetricas:
             self._foto(e)
 
     def _foto(self, e) -> None:
-        """Agrega el estado de cada proceso en este tick (la foto que deja el reloj)."""
         listos = set(e.datos.get("listos", []))
         bloq = set(e.datos.get("bloqueados", []))
         susp = set(e.datos.get("suspendidos", []))
@@ -85,7 +66,7 @@ class RecolectorMetricas:
         self._ticks.append(e.tick)
         self._cpu.append(cpu)
         for pid, lista in self._estados.items():
-            while len(lista) < indice:              # procesos que aún no aparecían
+            while len(lista) < indice:
                 lista.append("NUEVO")
             if pid == cpu:
                 est = "EJECUCION"
@@ -102,7 +83,6 @@ class RecolectorMetricas:
             lista.append(est)
 
     def linea_tiempo(self) -> dict:
-        """Estado de cada proceso en cada tick hasta el momento (se puede llamar en vivo)."""
         n = len(self._ticks)
         estados = {pid: lista + ["NUEVO"] * (n - len(lista))
                    for pid, lista in sorted(self._estados.items())}
@@ -114,11 +94,9 @@ class RecolectorMetricas:
             "interrupciones": {t: list(v) for t, v in sorted(self._int_por_tick.items())},
         }
 
-    # ------------------------------------------------------------------
 
     def resumen(self, procesos: Iterable, cambios_contexto: int = 0,
                 tick_final: int = 0, razon: str = "") -> dict:
-        """Devuelve {'globales': {...}, 'procesos': [{...}, ...]}."""
         estados = self.linea_tiempo()["estados"]
         filas = []
         for p in sorted(procesos, key=lambda x: x.pid):
@@ -177,3 +155,4 @@ class RecolectorMetricas:
             "interrupciones": dict(sorted(self.interrupciones.items())),
         }
         return {"globales": globales, "procesos": filas}
+

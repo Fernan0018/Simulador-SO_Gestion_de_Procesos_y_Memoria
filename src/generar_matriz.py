@@ -1,9 +1,3 @@
-"""Genera docs/combinaciones.md corriendo todas las combinaciones de cada escenario.
-
-Uso:
-  python src/generar_matriz.py
-  python src/generar_matriz.py --escenarios escenarios --salida docs/combinaciones.md
-"""
 import argparse
 import sys
 from pathlib import Path
@@ -38,3 +32,4 @@ def main(argv=None) -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+

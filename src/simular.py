@@ -1,13 +1,3 @@
-"""Corre un escenario JSON y muestra línea de tiempo, métricas y (opcional) el log.
-
-Uso:
-  python src/simular.py escenarios/basico.json
-  python src/simular.py escenarios/es_y_senales.json --algoritmo RR --quantum 2 --log
-  python src/simular.py escenarios/memoria_justa.json --frames 8 --reemplazo LRU
-  python src/simular.py escenarios/basico.json --exportar resultado.json
-
-Los parámetros de la línea de comandos pisan los del archivo.
-"""
 import argparse
 import json
 import sys
@@ -81,3 +71,4 @@ def main(argv=None) -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+

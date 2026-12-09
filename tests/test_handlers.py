@@ -21,7 +21,6 @@ class MemoriaEspia(MemoriaSinFallos):
 
 
 def sim(*procesos):
-    """Simulación con memoria espía. Devuelve (sistema, manejadores)."""
     reloj = construir(list(procesos), crear_memoria=MemoriaEspia, echo=False)
     return reloj.s, Manejadores(reloj.s)
 
@@ -33,7 +32,6 @@ def llegan_todos(s):
 
 
 def en_cpu(s):
-    """Todos llegan y el primero de la cola toma la CPU."""
     llegan_todos(s)
     s.asignar_cpu(0)
 
@@ -107,7 +105,7 @@ class TestFlujoBasico(unittest.TestCase):
 class TestInterrupcionesViejas(unittest.TestCase):
     def test_timer_de_un_proceso_que_no_esta_en_cpu_se_ignora(self):
         s, m = sim(PCB(1, 0, 5), PCB(2, 0, 5))
-        en_cpu(s)                               # P1 en CPU, P2 LISTO
+        en_cpu(s)
         m.timer(1, pid=2)
         self.assertIs(s.procesos[2].estado, Estado.LISTO)
         self.assertEqual(len(eventos(s, "INT_IGNORADA")), 1)
@@ -116,7 +114,7 @@ class TestInterrupcionesViejas(unittest.TestCase):
         s, m = sim(PCB(1, 0, 5))
         en_cpu(s)
         m.fin_proceso(5, pid=1)
-        m.fin_proceso(5, pid=1)                 # repetida: no debe lanzar TransicionInvalida
+        m.fin_proceso(5, pid=1)
         self.assertEqual(len(eventos(s, "INT_IGNORADA")), 1)
 
     def test_pid_inexistente_se_ignora(self):
@@ -135,7 +133,7 @@ class TestKill(unittest.TestCase):
 
     def test_kill_en_listo(self):
         s, m = sim(PCB(1, 0, 5), PCB(2, 0, 5))
-        en_cpu(s)                               # P2 queda LISTO
+        en_cpu(s)
         m.senal(1, pid=2, senal="KILL")
         self.comprobar_muerto(s, 2)
 
@@ -171,7 +169,7 @@ class TestKill(unittest.TestCase):
         en_cpu(s)
         s.ic.raise_int(1, IntType.IO_COMPLETE, pid=1)
         s.ic.raise_int(1, IntType.PROCESS_END, pid=1)
-        s.ic.raise_int(1, IntType.IO_COMPLETE, pid=2)     # de otro proceso: se queda
+        s.ic.raise_int(1, IntType.IO_COMPLETE, pid=2)
         m.senal(1, pid=1, senal="KILL")
         quedan = [(i.kind, i.payload["pid"]) for i in s.ic.queue]
         self.assertEqual(quedan, [(IntType.IO_COMPLETE, 2)])
@@ -204,7 +202,7 @@ class TestStopYCont(unittest.TestCase):
         m.senal(2, pid=1, senal="STOP")
         self.assertIs(s.procesos[1].estado, Estado.SUSPENDIDO)
         self.assertTrue(s.procesos[1].espera_es)
-        self.assertEqual(s.esperas, {1: 4})          # la cuenta regresiva sigue
+        self.assertEqual(s.esperas, {1: 4})
 
     def test_es_completada_estando_suspendido_no_lo_reanuda(self):
         s, m = sim(PCB(1, 0, 5))
@@ -217,7 +215,7 @@ class TestStopYCont(unittest.TestCase):
         self.assertIs(s.procesos[1].estado, Estado.SUSPENDIDO)
         self.assertEqual(len(eventos(s, "ES_COMPLETADA_SUSPENDIDO")), 1)
         self.assertEqual([p.pid for p in s.scheduler.cola], [])
-        m.senal(4, pid=1, senal="CONT")              # ahora sí vuelve, a LISTO
+        m.senal(4, pid=1, senal="CONT")
         self.assertIs(s.procesos[1].estado, Estado.LISTO)
         self.assertEqual([p.pid for p in s.scheduler.cola], [1])
 
@@ -234,11 +232,12 @@ class TestStopYCont(unittest.TestCase):
     def test_senales_que_no_aplican_se_ignoran(self):
         s, m = sim(PCB(1, 0, 5))
         en_cpu(s)
-        m.senal(1, pid=1, senal="CONT")              # no estaba suspendido
-        m.senal(1, pid=1, senal="PAUSA")             # señal desconocida
+        m.senal(1, pid=1, senal="CONT")
+        m.senal(1, pid=1, senal="PAUSA")
         self.assertIs(s.procesos[1].estado, Estado.EJECUCION)
         self.assertEqual(len(eventos(s, "INT_IGNORADA")), 2)
 
 
 if __name__ == "__main__":
     unittest.main()
+

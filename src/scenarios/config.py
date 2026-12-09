@@ -1,8 +1,3 @@
-"""Configuración de una simulación (sección 10 de docs/arquitectura.md).
-
-Valores por defecto acordados por el grupo: N=16 frames, T=4, K=2, costo de
-carga de página = 2 ticks, 1 CPU. Round Robin usa quantum 2 si no se indica.
-"""
 from dataclasses import dataclass, replace
 from typing import Callable, Optional
 
@@ -15,7 +10,7 @@ QUANTUM_POR_DEFECTO = 2
 
 
 class ConfiguracionInvalida(ValueError):
-    """Un parámetro de configuración tiene un valor que el simulador no admite."""
+    pass
 
 
 def _entero(campo: str, valor, minimo: int) -> int:
@@ -28,16 +23,16 @@ def _entero(campo: str, valor, minimo: int) -> int:
 
 @dataclass(frozen=True)
 class Configuracion:
-    algoritmo: str = "FCFS"             # FCFS | SJF | RR
-    quantum: Optional[int] = None       # solo RR (por defecto 2); en FCFS/SJF se ignora
-    expropiativo: bool = False          # solo SJF: True = SRTF; en FCFS/RR se ignora
-    frames: int = 16                    # N: frames físicos en total
-    tamano_frame: int = 4               # T: tamaño de página/frame
-    frames_so: int = 2                  # K: frames reservados para el SO
-    reemplazo: str = "FIFO"             # FIFO | LRU
-    costo_carga: int = 2                # ticks que tarda cargar una página
-    cpus: int = 1                       # por ahora solo 1
-    max_ticks: int = 10_000             # tope de seguridad de la simulación
+    algoritmo: str = "FCFS"
+    quantum: Optional[int] = None
+    expropiativo: bool = False
+    frames: int = 16
+    tamano_frame: int = 4
+    frames_so: int = 2
+    reemplazo: str = "FIFO"
+    costo_carga: int = 2
+    cpus: int = 1
+    max_ticks: int = 10_000
 
     def __post_init__(self):
         algoritmo = str(self.algoritmo).strip().upper()
@@ -74,7 +69,6 @@ class Configuracion:
         object.__setattr__(self, "expropiativo", expropiativo)
 
     def con(self, **cambios) -> "Configuracion":
-        """Copia con algunos parámetros cambiados (se vuelve a validar)."""
         return replace(self, **cambios)
 
     @property
@@ -83,7 +77,6 @@ class Configuracion:
 
     @property
     def nombre_algoritmo(self) -> str:
-        """FCFS, SJF, SRTF (SJF expropiativo) o RR q=N."""
         if self.quantum is not None:
             return f"RR q={self.quantum}"
         return "SRTF" if self.expropiativo else self.algoritmo
@@ -112,9 +105,9 @@ def crear_scheduler(config: Configuracion, log=None):
 
 
 def crear_memoria(config: Configuracion) -> Callable:
-    """Devuelve `crear_memoria(log, ic, procesos)` como pide `kernel.simulacion.construir`."""
     def fabrica(log, ic, procesos):
         return Memoria(log, ic, procesos, num_frames=config.frames,
                        tamano_frame=config.tamano_frame, frames_so=config.frames_so,
                        algoritmo=config.reemplazo, costo_carga=config.costo_carga)
     return fabrica
+

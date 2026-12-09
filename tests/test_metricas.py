@@ -12,13 +12,6 @@ from scenarios import cargar_escenario, ejecutar_escenario, escenario_desde_dict
 
 
 def simple():
-    """P1 (llega 0, ráfaga 3) y P2 (llega 1, ráfaga 2), FCFS, memoria amplia.
-
-    Traza a mano (cada primera página genera un fallo de 2 ticks):
-      t0 P1 en CPU, fallo -> bloqueado 1..3      t1 P2 en CPU, fallo -> bloqueado 2..4
-      t2 CPU libre                               t3 P1 vuelve y corre 3,4,5 -> fin 6
-      t4 P2 listo (espera 4,5)                   t6 P2 corre 6,7 -> fin 8
-    """
     return escenario_desde_dict({"procesos": [
         {"pid": 1, "llegada": 0, "rafaga": 3}, {"pid": 2, "llegada": 1, "rafaga": 2}]})
 
@@ -163,3 +156,4 @@ class TestEnVivo(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
